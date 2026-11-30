@@ -65,8 +65,13 @@ investigation steps. Registry-configured event rules can correlate recent
 timestamped events into incidents, and registry-configured log rules can open
 incidents when matching log levels repeat within a time window. Log-rule
 incidents include matching records and explicit uncertainty about cause and
-user impact. Broader threshold rules, acknowledgement workflows, notifications,
-evaluation, fault scenarios, and the UI remain future work.
+user impact. Broader thresholds, formal evaluation, acknowledgement workflows,
+notifications, additional fault scenarios, and the UI remain future work. An
+opt-in isolated availability fault-lab target
+and runner are available to create labeled runs in `fault_labels`; this
+validates the availability rule against the synthetic lab target, not Sentinel.
+Repeated runs still need to be collected and reviewed before reporting an
+evaluation result. ML, RAG, and LLM diagnosis remain future work.
 
 ## Run the collector
 

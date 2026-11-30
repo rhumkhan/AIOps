@@ -1,0 +1,16 @@
+# Isolated AIOps evaluation target. This registry is loaded only by the
+# opt-in fault-lab collector; it does not change Sentinel's configuration.
+services:
+  - name: fault-lab-target
+    description: "Private synthetic target for controlled AIOps availability evaluation."
+    base_url: "http://fault-target:9105"
+    scrape_interval_seconds: 5
+    endpoints:
+      health: "/health"
+      metrics: "/metrics"
+    metric_names:
+      - up
+      - scenario_health_ok
+    default_labels:
+      service: fault-lab-target
+      env: fault-lab

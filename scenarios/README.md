@@ -1,6 +1,6 @@
 # Scenarios (Fault Injection)
 
-> **Status: a controlled log-rule demo is implemented; application fault scenarios remain planned.**
+> **Status: the synthetic log-rule demo and isolated availability fault-lab are available. No faults are injected into Sentinel.**
 
 ## Controlled log-rule demo
 
@@ -26,13 +26,64 @@ incident's evidence instead of opening a separate one.
 The script only emits telemetry. It does not write a `fault_labels` row because
 the monitored application itself was not faulted.
 
-## What this will do
+## Isolated availability fault-lab
 
-The scenarios folder contains controlled fault-injection scripts.
-Each script creates a specific, known failure in a monitored service,
-records the start and end time, and writes a row to the `fault_labels`
-table. That row becomes the **ground truth** used to evaluate the
-platform's detection and root-cause ranking.
+`controlled_target.py` is a small, private Compose-network fixture used only
+to evaluate AIOps. It exposes the same `/health` and `/metrics` contract as a
+monitored service. After the collector has recorded a healthy baseline, the
+runner changes the fixture's health response to
+`unhealthy`, waits for the registry-driven collector to open an availability
+incident, restores the fixture, and waits for the collector to resolve that
+incident. It then writes the known fault interval to `fault_labels`, including
+whether detection and recovery were observed. A missed detection is still
+recorded so it can be counted during evaluation.
+
+This validates the AIOps availability path against a controlled target. It
+does not test Sentinel internals or prove that Sentinel users were affected.
+The target has no published host port and the feature is opt-in.
+
+Start the database, synthetic target, and scenario-specific collector:
+
+```powershell
+docker compose --profile fault-lab up -d db fault-target fault-lab-collector
+```
+
+Run one labeled scenario:
+
+```powershell
+docker compose --profile fault-lab run --rm scenario-runner
+```
+
+Inspect the resulting ground-truth label:
+
+```powershell
+docker compose exec db psql -P pager=off -U aiops -d aiops -c "SELECT f.run_id, f.scenario, f.fault_type, f.start_time, f.end_time, f.notes FROM fault_labels f JOIN services s ON s.id = f.service_id WHERE s.name = 'fault-lab-target' ORDER BY f.start_time DESC LIMIT 10;"
+```
+
+Inspect the corresponding incidents:
+
+```powershell
+docker compose exec db psql -P pager=off -U aiops -d aiops -c "SELECT i.id, i.title, i.severity, i.status, i.source, i.detected_at, i.resolved_at, i.evidence FROM incidents i JOIN services s ON s.id = i.service_id WHERE s.name = 'fault-lab-target' ORDER BY i.detected_at DESC LIMIT 10;"
+```
+
+Stop only the lab services when finished:
+
+```powershell
+docker compose --profile fault-lab stop fault-lab-collector fault-target
+```
+
+Run one scenario at a time. The runner refuses to begin if an availability
+incident from an earlier lab run is still active. Repeated runs provide
+separate `run_id` values for future evaluation and run-based train/validation/
+test splits. No ML model or split is created by this scenario.
+
+## Future application fault scenarios
+
+Future scenarios may inject controlled faults into a dedicated test
+application, record the start and end time, and write a row to `fault_labels`.
+Those labels will provide ground truth for evaluating detection and
+root-cause ranking. The current availability lab only validates the generic
+availability detector against its isolated fixture.
 
 ## Why fault injection?
 

@@ -58,6 +58,50 @@ services:
       api:
         condition: service_started
 
+  # Isolated target for controlled availability-rule evaluation.
+  # It stays inside the Compose network and does not modify Sentinel.
+  fault-target:
+    profiles: ["fault-lab"]
+    build: ./scenarios
+    command: ["python", "controlled_target.py"]
+    healthcheck:
+      test:
+        ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9105/ready', timeout=3)"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 2s
+
+  fault-lab-collector:
+    profiles: ["fault-lab"]
+    build: ./collector
+    env_file: .env
+    environment:
+      REGISTRY_PATH: /app/registry/fault-lab.yaml
+    volumes:
+      - ./registry:/app/registry:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      fault-target:
+        condition: service_healthy
+
+  # One-shot runner: only runs when explicitly invoked with `compose run`.
+  scenario-runner:
+    profiles: ["fault-lab"]
+    build: ./scenarios
+    command: ["python", "run_availability_scenario.py"]
+    env_file: .env
+    environment:
+      TARGET_URL: http://fault-target:9105
+    depends_on:
+      db:
+        condition: service_healthy
+      fault-target:
+        condition: service_healthy
+      fault-lab-collector:
+        condition: service_started
+
 volumes:
   otel-log-state:
   postgres-data:                    # named volume — survives docker compose down
