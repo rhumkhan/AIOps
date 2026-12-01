@@ -67,11 +67,11 @@ incidents when matching log levels repeat within a time window. Log-rule
 incidents include matching records and explicit uncertainty about cause and
 user impact. Broader thresholds, formal evaluation, acknowledgement workflows,
 notifications, additional fault scenarios, and the UI remain future work. An
-opt-in isolated availability fault-lab target
-and runner are available to create labeled runs in `fault_labels`; this
-validates the availability rule against the synthetic lab target, not Sentinel.
-Repeated runs still need to be collected and reviewed before reporting an
-evaluation result. ML, RAG, and LLM diagnosis remain future work.
+opt-in isolated fault-lab target and runners are available to create labeled
+availability and counter-increase runs in `fault_labels`; these validate the
+rules against a synthetic target, not Sentinel. Repeated runs still need to
+be collected and reviewed before reporting an evaluation result. ML, RAG,
+and LLM diagnosis remain future work.
 
 ## Run the collector
 

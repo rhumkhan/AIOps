@@ -1,6 +1,6 @@
 # Scenarios (Fault Injection)
 
-> **Status: the synthetic log-rule demo and isolated availability fault-lab are available. No faults are injected into Sentinel.**
+> **Status: the synthetic log-rule demo and isolated availability/metric fault-lab scenarios are available. No faults are injected into Sentinel.**
 
 ## Controlled log-rule demo
 
@@ -38,9 +38,10 @@ incident. It then writes the known fault interval to `fault_labels`, including
 whether detection and recovery were observed. A missed detection is still
 recorded so it can be counted during evaluation.
 
-This validates the AIOps availability path against a controlled target. It
-does not test Sentinel internals or prove that Sentinel users were affected.
-The target has no published host port and the feature is opt-in.
+These scenarios validate AIOps availability and counter-increase paths
+against a controlled target. They do not test Sentinel internals or prove
+that Sentinel users were affected. The target has no published host port
+and the feature is opt-in.
 
 Start the database, synthetic target, and scenario-specific collector:
 
@@ -53,6 +54,19 @@ Run one labeled scenario:
 ```powershell
 docker compose --profile fault-lab run --rm scenario-runner
 ```
+
+Run the controlled counter-increase scenario with:
+
+```powershell
+docker compose --profile fault-lab run --rm --build metric-scenario-runner
+```
+
+The target increments `scenario_errors_total` once. AIOps should create a
+metric incident from the observed increase, then resolve it after the
+30-second lookback contains only stable counter samples. The runner records a
+point-in-time `fault_labels` row and notes whether detection and resolution
+occurred. This validates the counter rule on a synthetic error signal; it
+does not simulate an outage or user impact.
 
 Inspect the resulting ground-truth label:
 

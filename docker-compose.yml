@@ -102,6 +102,21 @@ services:
       fault-lab-collector:
         condition: service_started
 
+  metric-scenario-runner:
+    profiles: ["fault-lab"]
+    build: ./scenarios
+    command: ["python", "run_metric_scenario.py"]
+    env_file: .env
+    environment:
+      TARGET_URL: http://fault-target:9105
+    depends_on:
+      db:
+        condition: service_healthy
+      fault-target:
+        condition: service_healthy
+      fault-lab-collector:
+        condition: service_started
+
 volumes:
   otel-log-state:
   postgres-data:                    # named volume — survives docker compose down

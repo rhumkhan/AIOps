@@ -11,6 +11,24 @@ services:
     metric_names:
       - up
       - scenario_health_ok
+      - scenario_errors_total
+    metric_rules:
+      - name: operational_errors
+        metric: scenario_errors_total
+        detection: increase
+        lookback_seconds: 30
+        threshold: 0
+        severity: medium
+        title: Fault-lab operational error counter increased
+        probable_root_cause: >-
+          The controlled target reported a new operational-error count. The
+          counter increase confirms the signal but does not imply a user-facing outage.
+        impact_assessment: >-
+          The synthetic error event is isolated to the fault-lab target and does
+          not affect Sentinel or application users.
+        recommended_action: >-
+          Confirm the metric delta and recovery window, then record the detector
+          result against the controlled scenario label.
     default_labels:
       service: fault-lab-target
       env: fault-lab
