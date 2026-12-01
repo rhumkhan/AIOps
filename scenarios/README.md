@@ -38,15 +38,15 @@ incident. It then writes the known fault interval to `fault_labels`, including
 whether detection and recovery were observed. A missed detection is still
 recorded so it can be counted during evaluation.
 
-These scenarios validate AIOps availability and counter-increase paths
-against a controlled target. They do not test Sentinel internals or prove
+These scenarios validate AIOps availability, counter-increase, and repeated
+log paths against a controlled target. They do not test Sentinel internals or prove
 that Sentinel users were affected. The target has no published host port
 and the feature is opt-in.
 
-Start the database, synthetic target, and scenario-specific collector:
+Start the database, API, synthetic target, and scenario-specific collector:
 
 ```powershell
-docker compose --profile fault-lab up -d db fault-target fault-lab-collector
+docker compose --profile fault-lab up -d db api fault-target fault-lab-collector
 ```
 
 Run one labeled scenario:
@@ -60,6 +60,27 @@ Run the controlled counter-increase scenario with:
 ```powershell
 docker compose --profile fault-lab run --rm --build metric-scenario-runner
 ```
+
+If the fault-lab collector was already running when its registry rule changed,
+restart it so it reloads `registry/fault-lab.yaml` before running the scenario:
+
+```powershell
+docker compose --profile fault-lab up -d api db fault-target
+docker compose --profile fault-lab up -d --force-recreate fault-lab-collector
+```
+
+Run the controlled OTLP error-log scenario with:
+
+```powershell
+docker compose --profile fault-lab run --rm --build log-scenario-runner
+```
+
+The runner sends three ERROR log records through the AIOps OTLP/HTTP endpoint
+using `service.name=fault-lab-target`. The fault-lab collector applies a
+message-filtered rule, opens an incident with matching log evidence, and
+resolves it after the records leave the 30-second lookback. The runner records
+the known log interval and detection/recovery result in `fault_labels`. These
+are synthetic records; no application is faulted and no user impact is implied.
 
 The target increments `scenario_errors_total` once. AIOps should create a
 metric incident from the observed increase, then resolve it after the

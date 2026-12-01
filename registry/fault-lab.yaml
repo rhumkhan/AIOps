@@ -2,7 +2,7 @@
 # opt-in fault-lab collector; it does not change Sentinel's configuration.
 services:
   - name: fault-lab-target
-    description: "Private synthetic target for controlled AIOps availability evaluation."
+    description: "Private synthetic target for controlled AIOps detector evaluation."
     base_url: "http://fault-target:9105"
     scrape_interval_seconds: 5
     endpoints:
@@ -29,6 +29,24 @@ services:
         recommended_action: >-
           Confirm the metric delta and recovery window, then record the detector
           result against the controlled scenario label.
+    log_rules:
+      - name: controlled_error_burst
+        levels: [ERROR, FATAL]
+        lookback_seconds: 30
+        min_occurrences: 3
+        message_contains: "[AIOPS-FAULT-LAB]"
+        severity: medium
+        title: Fault-lab repeated error logs detected
+        probable_root_cause: >-
+          The controlled target emitted repeated error-level log records. This
+          confirms the reported log pattern, but does not identify a real
+          application dependency or prove user impact.
+        impact_assessment: >-
+          These records are synthetic and isolated to the fault-lab target; they
+          do not represent an outage or impact to Sentinel users.
+        recommended_action: >-
+          Review the matched log records and correlate them with metrics and
+          service events before assigning a cause.
     default_labels:
       service: fault-lab-target
       env: fault-lab
