@@ -190,6 +190,7 @@ CREATE TABLE ml_feature_windows (
     features            JSONB           NOT NULL,
     metric_sample_count INTEGER         NOT NULL CHECK (metric_sample_count >= 0),
     log_record_count    INTEGER         NOT NULL CHECK (log_record_count >= 0),
+    counter_reset_count INTEGER         NOT NULL DEFAULT 0 CHECK (counter_reset_count >= 0),
     created_at          TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
     UNIQUE (fault_label_id, feature_version),
     CHECK (window_end > window_start)

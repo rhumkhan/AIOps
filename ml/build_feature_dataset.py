@@ -12,7 +12,7 @@ from datetime import timedelta
 import psycopg2
 from psycopg2.extras import Json
 
-FEATURE_VERSION = "v1"
+FEATURE_VERSION = "v2"
 LOOKBACK_SECONDS = 30
 SERVICE_NAME = os.getenv("FEATURE_SERVICE_NAME", "fault-lab-target")
 LOG_LEVELS = ("DEBUG", "INFO", "WARN", "ERROR", "FATAL")
@@ -50,7 +50,7 @@ def _load_labels(cursor) -> list[dict]:
     ]
 
 
-def _make_features(cursor, row: dict) -> tuple[dict[str, float], int, int]:
+def _make_features(cursor, row: dict) -> tuple[dict[str, float], int, int, int]:
     cursor.execute(
         """SELECT name, value
            FROM metrics
@@ -70,9 +70,21 @@ def _make_features(cursor, row: dict) -> tuple[dict[str, float], int, int]:
         "metrics.sample_count": float(metric_sample_count),
         "metrics.distinct_names": float(len(series)),
     }
+    counter_reset_count = 0
     for name, values in series.items():
         prefix = f"metric.{name}"
         features[f"{prefix}.sample_count"] = float(len(values))
+        if name.endswith("_total"):
+            increase = 0.0
+            for previous, current in zip(values, values[1:]):
+                if current < previous:
+                    counter_reset_count += 1
+                    increase += current
+                else:
+                    increase += current - previous
+            features[f"{prefix}.increase"] = increase
+            continue
+
         features[f"{prefix}.mean"] = statistics.fmean(values)
         features[f"{prefix}.min"] = min(values)
         features[f"{prefix}.max"] = max(values)
@@ -95,7 +107,7 @@ def _make_features(cursor, row: dict) -> tuple[dict[str, float], int, int]:
     for level in LOG_LEVELS:
         features[f"logs.level_{level.lower()}_count"] = float(log_counts[level])
 
-    return features, metric_sample_count, log_record_count
+    return features, metric_sample_count, log_record_count, counter_reset_count
 
 
 def _assign_split_groups(rows: list[dict]) -> None:
@@ -133,8 +145,8 @@ def _write_rows(cursor, rows: list[dict]) -> None:
         """INSERT INTO ml_feature_windows
            (fault_label_id, run_id, service_id, incident_id, label,
             feature_version, split_group_id, window_start, window_end,
-            features, metric_sample_count, log_record_count)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            features, metric_sample_count, log_record_count, counter_reset_count)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
            ON CONFLICT (fault_label_id, feature_version) DO UPDATE SET
              run_id = EXCLUDED.run_id,
              service_id = EXCLUDED.service_id,
@@ -146,6 +158,7 @@ def _write_rows(cursor, rows: list[dict]) -> None:
              features = EXCLUDED.features,
              metric_sample_count = EXCLUDED.metric_sample_count,
              log_record_count = EXCLUDED.log_record_count,
+             counter_reset_count = EXCLUDED.counter_reset_count,
              created_at = NOW()""",
         [
             (
@@ -153,7 +166,7 @@ def _write_rows(cursor, rows: list[dict]) -> None:
                 row["incident_id"], row["label"], FEATURE_VERSION,
                 row["split_group_id"], row["window_start"], row["window_end"],
                 Json(row["features"]), row["metric_sample_count"],
-                row["log_record_count"],
+                row["log_record_count"], row["counter_reset_count"],
             )
             for row in rows
         ],
@@ -165,10 +178,11 @@ def main() -> int:
         with connection.cursor() as cursor:
             labels = _load_labels(cursor)
             for row in labels:
-                features, metric_count, log_count = _make_features(cursor, row)
+                features, metric_count, log_count, reset_count = _make_features(cursor, row)
                 row["features"] = features
                 row["metric_sample_count"] = metric_count
                 row["log_record_count"] = log_count
+                row["counter_reset_count"] = reset_count
             _assign_split_groups(labels)
             _write_rows(cursor, labels)
         connection.commit()
