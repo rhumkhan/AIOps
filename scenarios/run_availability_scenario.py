@@ -105,13 +105,15 @@ def _record_label(
         with connection.cursor() as cursor:
             cursor.execute(
                 """INSERT INTO fault_labels
-                   (run_id, scenario, service_id, fault_type, start_time, end_time, notes)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s)
+                   (run_id, scenario, service_id, incident_id, fault_type,
+                    start_time, end_time, notes)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                    RETURNING id""",
                 (
                     run_id,
                     "controlled_health_unhealthy",
                     service_id,
+                    incident_id,
                     "health_check_failure",
                     start_time,
                     end_time,

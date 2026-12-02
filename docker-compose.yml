@@ -134,6 +134,15 @@ services:
       fault-lab-collector:
         condition: service_started
 
+  feature-builder:
+    profiles: ["ml"]
+    build: ./ml
+    command: ["python", "build_feature_dataset.py"]
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   otel-log-state:
   postgres-data:                    # named volume — survives docker compose down

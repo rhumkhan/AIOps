@@ -70,8 +70,10 @@ notifications, further fault scenarios, and the UI remain future work. An
 opt-in isolated fault-lab target and runners are available to create labeled
 availability, counter-increase, and OTLP log runs in `fault_labels`; these
 validate the rules against a synthetic target, not Sentinel. Repeated runs still
-need to be collected and reviewed before reporting an evaluation result. ML, RAG,
-and LLM diagnosis remain future work.
+need to be collected and reviewed before reporting an evaluation result. A
+fault-lab feature preparation step supports a small incident-type classification
+pilot, but it does not train a model. ML evaluation, RAG, and LLM diagnosis
+remain future work.
 
 ## Run the collector
 

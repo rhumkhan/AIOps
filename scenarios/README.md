@@ -1,6 +1,6 @@
 # Scenarios (Fault Injection)
 
-> **Status: the synthetic log-rule demo and isolated availability/metric fault-lab scenarios are available. No faults are injected into Sentinel.**
+> **Status: the synthetic OTLP log-rule demo and isolated availability, metric, and log fault-lab scenarios are available. No faults are injected into Sentinel.**
 
 ## Controlled log-rule demo
 
@@ -52,7 +52,7 @@ docker compose --profile fault-lab up -d db api fault-target fault-lab-collector
 Run one labeled scenario:
 
 ```powershell
-docker compose --profile fault-lab run --rm scenario-runner
+docker compose --profile fault-lab run --rm --build scenario-runner
 ```
 
 Run the controlled counter-increase scenario with:
@@ -107,10 +107,11 @@ Stop only the lab services when finished:
 docker compose --profile fault-lab stop fault-lab-collector fault-target
 ```
 
-Run one scenario at a time. The runner refuses to begin if an availability
-incident from an earlier lab run is still active. Repeated runs provide
-separate `run_id` values for future evaluation and run-based train/validation/
-test splits. No ML model or split is created by this scenario.
+Run one scenario at a time. The runner refuses to begin if a matching incident
+from an earlier lab run is still active. Repeated runs provide separate
+`run_id` values for later evaluation and run-based train/validation/test splits.
+See [`../ml/README.md`](../ml/README.md) for the feature-dataset pilot. No ML
+model is trained by these scenarios.
 
 ## Future application fault scenarios
 
