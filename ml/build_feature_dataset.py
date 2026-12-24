@@ -32,7 +32,10 @@ def _load_labels(cursor) -> list[dict]:
            FROM fault_labels f
            JOIN services s ON s.id = f.service_id
            JOIN incidents i ON i.id = f.incident_id
-           WHERE s.name = %s
+           WHERE s.name = %s AND f.scenario <> 'controlled_request_incomplete'
+             AND (f.scenario <> 'controlled_request_v2'
+                  OR f.end_time BETWEEN f.start_time + interval '150 seconds'
+                                    AND f.start_time + interval '165 seconds')
            ORDER BY i.detected_at, f.id""",
         (SERVICE_NAME,),
     )

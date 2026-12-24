@@ -53,6 +53,111 @@ of root cause or user impact.
 | memory_bytes | Process memory | bytes |
 | freshness_seconds | Age of the latest output or data | seconds |
 
+## Optional request timing evidence
+
+Map two extra Prometheus gauges under `request_timings` in
+`registry/diagnosis.yaml` and allow-list them in the collector. Use means
+in seconds for the same preceding minute and requests as `latency_seconds`.
+Use `processing_duration_seconds` for exclusive local work and
+`dependency_duration_seconds` for time awaiting a downstream response.
+Only map non-overlapping serial segments.
+
+The diagnosis API reads the same polls as the classifier but excludes
+timings from ML inputs. Missing, duplicated, unstable or invalid timing
+series leave the broader symptom assessment available. Discard timing
+comparisons when any sum exceeds measured latency by more than 5%.
+
+One segment must explain at least 60% of the latency increase and grow
+by at least twice the increase in the other segment for two consecutive
+slow minutes. Measure changes against each gauge's reference median.
+If both qualify at different times, the cause remains ambiguous.
+These thresholds are experimental. Dependency time includes network waits.
+When processing dominates, the API withholds a conflicting first-choice
+network delay, loss or corruption ranking. A dependency wait by itself
+cannot distinguish network delay from downstream processing.
+
+## Operational evidence for timed services
+
+For a service with a reviewed timing profile, the collector allow-list
+can include these optional canonical names. The API uses the same selected
+timestamps as the request gauges. Supply one stable aggregate series per
+name without route, instance or process changes during the comparison.
+
+| Name | Semantics |
+|---|---|
+| `handler_cpu_seconds` | Mean CPU seconds spent in the handler per request |
+| `database_duration_seconds` | Mean query time per request included in local processing |
+| `dependency_error_rate` | Fraction of downstream calls returning errors |
+| `buffer_usage_ratio` | Peak fraction of the assigned application buffer used |
+| `storage_usage_ratio` | Peak fraction of the application storage quota used |
+| `worker_restarts_total` | Cumulative restarts of request workers |
+| `storage_write_failures_total` | Cumulative failed writes |
+| `handler_exceptions_total` | Cumulative handler exceptions |
+
+Gauges cover the preceding minute. Missing values, counter resets and
+ambiguous series disable their corresponding evidence. The API checks
+two adjacent affected minute readings. For processing slowdowns, CPU
+or database growth must explain at least 60% of the extra latency.
+For errors, the rule checks whether buffer use reached 95% with a rise
+of ten percentage points, downstream errors rose by one percentage point,
+or an event counter increased in both intervals. The first counter
+sample is the starting point, so earlier cumulative events do not count.
+Multiple matches are returned together without choosing a specific cause.
+These associations need operator review.
+
+## Optional request classifier
+
+The optional `unsupported_fault_types` mapping in `registry/diagnosis.yaml`
+lists fault labels known to be impossible for a specific deployment.
+Review the service and its dependencies first. The four loopback fixtures
+exclude JVM and Kubernetes pod faults. An incompatible first choice returns
+`inconclusive` and no candidates. Incompatible alternatives are removed
+without rescaling the other scores. Unlisted services have no exclusions.
+The mapping does not alter incident detection, raw telemetry or training.
+
+In `registry/diagnosis.yaml`, map the service name to exactly three (v1)
+or eight (v2) distinct Prometheus gauges listed in its collector `metric_names`. Supply
+one stable aggregate series per gauge over the same previous 60 seconds.
+
+- `request_rate` measures requests per second.
+- `latency_seconds` measures mean request duration in seconds.
+- `error_rate` measures the fraction of failed requests from 0 to 1.
+
+The extended profile also requires all five of these gauges.
+
+- `response_rate` measures responses per second.
+- `timeout_rate` measures timeouts per second.
+- `max_latency_seconds` measures the longest request duration in seconds.
+- `client_error_rate` and `server_error_rate` measure fractions of requests
+  with client and server errors respectively, each from 0 to 1.
+
+Partial mappings are configuration errors. If mapped readings are missing,
+the API withholds a suggestion and lists the missing signals. It never
+substitutes a zero or silently switches to a smaller model.
+
+The classifier uses the last complete scrape in each of five consecutive
+minutes starting at detection. All mapped readings must share the poll
+timestamp. Cumulative counters, per-route series and latency percentiles
+are unsuitable. Missing minutes prevent ranking. Zero mean traffic or
+latency prevents normalization. Existing rule detection runs independently.
+
+### Evidence when the model withholds a ranking
+
+After five full minutes, the diagnosis endpoint also returns
+`telemetry.request_evidence` for a service with a reviewed request mapping.
+The comparison uses the last complete poll per minute and the median of the
+three minutes ending one minute before detection. Missing inputs, changed
+series labels, no traffic or a failed scrape or overlapping incident in the
+reference period can leave insufficient evidence. No values are filled in.
+
+The rule reports two or more adjacent selected minutes with mean latency at
+least twice the reference median, or error fraction up at least 0.01. Client
+or server fractions can narrow the investigation if they rose at the same
+time. These thresholds are initial investigation heuristics. A finding includes
+the supporting minute numbers, a possible cause, impact risk and recommended
+check. It leaves the original incident, ML decision and recovery logic intact.
+A lack of sustained change cannot exclude a shorter problem.
+
 ## Health response
 {"status": "ok", "service": "name", "version": "1.0.0",
  "uptime_seconds": 5231, "checks": {"model_file": {"ok": true}}}

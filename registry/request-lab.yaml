@@ -1,0 +1,31 @@
+services:
+  - &target
+    name: fault-lab-request-a
+    base_url: http://127.0.0.1:9116
+    scrape_interval_seconds: 5
+    default_labels: {env: fault-lab}
+    metric_names:
+      - up
+      - request_violations_total
+      - request_rate
+      - latency_seconds
+      - error_rate
+      - response_rate
+      - timeout_rate
+      - max_latency_seconds
+      - client_error_rate
+      - server_error_rate
+    metric_rules:
+      - name: request_violations
+        metric: request_violations_total
+        detection: increase
+        lookback_seconds: 30
+        threshold: 0
+        severity: medium
+        title: Fault-lab requests failed or exceeded 100 ms
+        probable_root_cause: A request failed or took over 100 ms. Check application errors and dependency latency.
+        impact_assessment: Similar symptoms could delay or interrupt a user operation. These requests are isolated lab traffic.
+        recommended_action: Compare response status and request duration with the healthy baseline.
+  - <<: *target
+    name: fault-lab-request-b
+    base_url: http://127.0.0.1:9117

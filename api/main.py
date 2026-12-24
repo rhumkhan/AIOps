@@ -3,9 +3,11 @@
 from fastapi import FastAPI
 
 try:  # Supports both Docker's ``main:app`` and local ``api.main:app`` imports.
+    from .diagnosis import router as diagnosis_router
     from .incidents import router as incidents_router
     from .otlp import router as otlp_router
 except ImportError:
+    from diagnosis import router as diagnosis_router
     from incidents import router as incidents_router
     from otlp import router as otlp_router
 
@@ -17,6 +19,7 @@ app = FastAPI(
 
 app.include_router(otlp_router)
 app.include_router(incidents_router)
+app.include_router(diagnosis_router)
 
 
 @app.get("/health")

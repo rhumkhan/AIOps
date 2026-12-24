@@ -25,6 +25,10 @@ Thumbs.db
 # ── Docker ───────────────────────────────────────────────
 postgres-data/
 
+# External benchmark data and generated ML artifacts are kept out of Git.
+ml/data/
+ml/outputs/
+
 # ── Testing ──────────────────────────────────────────────
 .pytest_cache/
 htmlcov/

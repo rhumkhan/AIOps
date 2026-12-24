@@ -4,7 +4,7 @@ services:
     image: postgres:16
     env_file: .env                  # reads POSTGRES_USER, _PASSWORD, _DB
     ports:
-      - "5432:5432"                 # host:container — lets local tools connect
+      - "127.0.0.1:${AIOPS_DB_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data          # persist data across restarts
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro   # run DDL on first boot
@@ -19,6 +19,9 @@ services:
   api:
     build: ./api
     env_file: .env                  # reads DATABASE_URL
+    volumes:
+      - ./registry/diagnosis.yaml:/app/diagnosis.yaml:ro
+      - ./ml/outputs/request_model:/app/request_model:ro
     ports:
       - "8000:8000"                 # host:container — API accessible at localhost:8000
       - "4318:8000"                 # OTLP/HTTP ingestion (traces, metrics, logs)

@@ -3,7 +3,7 @@
 An application-agnostic AIOps platform built as a Final Year Project for
 BS Data Science.
 
-## What it does
+## Project goals
 
 The platform monitors **other** applications (it never imports their code)
 and provides:
@@ -40,6 +40,7 @@ aiops-platform/
 ├── collector/     # Registry-driven raw telemetry collector
 ├── db/            # Database schema (init.sql)
 ├── docs/          # Telemetry contract, decision log
+├── ml/            # Local feature builder and offline diagnosis benchmark
 ├── registry/      # Service definitions (YAML)
 ├── scenarios/     # Isolated, labeled detector-evaluation scenarios
 └── tests/         # Automated tests
@@ -72,8 +73,71 @@ availability, counter-increase, and OTLP log runs in `fault_labels`; these
 validate the rules against a synthetic target, not Sentinel. Repeated runs still
 need to be collected and reviewed before reporting an evaluation result. A
 fault-lab feature preparation step supports a small incident-type classification
-pilot, but it does not train a model. ML evaluation, RAG, and LLM diagnosis
+pilot. The [AIOps2025 benchmark](ml/README.md) separately evaluates fault
+type and scope from five minutes of telemetry after a known fault injection.
+Live incident detection still uses the registry rules. RAG and LLM diagnosis
 remain future work.
+
+## Review a detected incident
+
+Use `GET /incidents/{incident_id}/diagnosis` to see the detector's evidence,
+probable cause, impact assessment and recommended action. The API also
+summarizes the first five minutes from detection for that service. The
+triggering samples may precede this window and remain in `incident.evidence`.
+For counter increases, `related_events_before_detection` checks the last
+500 structured events in the detector lookback (up to one hour). It returns
+up to ten matches on event and other metric labels plus subsequent events
+from the same source and component, capped at 20 entries. These are
+correlations to investigate. They are excluded from the classifier inputs.
+
+```powershell
+$recent = Invoke-RestMethod http://127.0.0.1:8000/incidents
+if ($recent.Count) {
+    $id = $recent[0].id
+    Invoke-RestMethod "http://127.0.0.1:8000/incidents/$id/diagnosis" | ConvertTo-Json -Depth 12
+}
+```
+
+Incident detection works without a model. The [experimental request classifier](ml/README.md#experimental-request-classifier)
+is disabled by default. Enable it only after checking the
+[request gauges](docs/telemetry-contract.md#optional-request-classifier) for a service.
+The endpoint reads stored telemetry on demand and never changes incident status.
+
+### Local API with PostgreSQL in Docker
+
+If a Windows PostgreSQL server already uses port 5432, set
+`AIOPS_DB_PORT=55432` in `.env`. Keep the internal address at `db:5432`.
+The database port is published on loopback. Run either the Compose API
+or the host API at a time because both use ports 8000 and 4318.
+
+```powershell
+docker compose up -d --no-build --wait db
+# First-time setup with Python 3.11 or newer
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r api/requirements.txt
+# Start the host API from the repository root
+.\.venv\Scripts\python.exe -m api.run_local
+```
+
+The host API listens on loopback only. Use the Compose API for collectors
+and exporters that rely on the Docker service name `api`.
+
+## Validate diagnosis on live lab traffic
+
+The [eight controlled workloads](scenarios/README.md#eight-controlled-workloads)
+exercise different causes of failed and slow requests. They use local
+fixtures and export numeric examples separately from the injection labels.
+
+For a short demonstration without running containers, see the
+[defense walkthrough](docs/defense-walkthrough.md). The
+[response-rate experiment](ml/README.md#response-rate-ablation)
+explains how to reproduce the paired scores and build the offline replay.
+
+The [request lab](scenarios/README.md#live-request-classifier-validation)
+measures real loopback HTTP requests, injects application errors and simulated
+delivery delay, then checks the API's ranking against separately recorded
+fault labels. The experiment has its own two registry entries and uses the
+existing collector. It requires no changes to other applications.
 
 ## Run the collector
 

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIOps · Incident investigation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#162f40;font:15px/1.48 "Segoe UI",system-ui,sans-serif}
+header{background:#102c3c;color:#fff}header>div,main{max-width:1230px;margin:auto;padding:0 32px}
+header>div,.row,nav,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header>div{min-height:72px}nav{margin-left:auto;gap:6px}header b{font-size:22px;letter-spacing:-.6px}
+header svg{width:36px}header span{color:#c8d9e2}button,summary{cursor:pointer;font:inherit}
+button{border:1px solid #cdd9df;border-radius:7px;background:white;color:#234054;padding:8px 13px;font-weight:600}
+button[aria-pressed=true]{background:#105f62;color:#fff;border-color:#105f62}
+nav button{background:transparent;border:none;color:#c8d9e2}nav button[aria-pressed=true]{color:#fff;background:#2b495b}
+button:hover{box-shadow:0 0 0 2px #50b7b9}button:focus-visible,summary:focus-visible{outline:3px solid #e79129}
+main{padding-top:25px;padding-bottom:32px}h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,33px);line-height:1.2;letter-spacing:-1px}
+h2{font-size:18px}h3{font-size:15px}p{margin-top:5px}small,.note,footer{font-size:13px;color:#526a79}
+.row{justify-content:space-between}.tag{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:1.4px;color:#136969}
+.cards,.grid{display:grid;gap:16px;margin-top:18px}.cards{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:1.7fr 1fr}
+article,.card,details{background:#fff;border:1px solid #dce4e8;border-radius:12px;padding:20px;min-width:0}
+.card{padding:15px 20px}.card b{display:block;font-size:29px;font-weight:650;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.pill{border-radius:20px;background:#e4f4ec;color:#126945;padding:4px 10px;font-size:13px;font-weight:700}
+.switch{display:flex;gap:6px;flex-wrap:wrap}.switch button{font-size:13px;padding:7px 10px}
+.legend{font-size:12px;color:#4d6978;margin:10px 0 2px}.legend span:before{content:"";display:inline-block;width:11px;height:11px;background:var(--c);border-radius:2px;margin-right:5px}
+#plot svg{display:block;width:100%;font-size:12px;fill:#466274}.point:hover{r:6;fill:#153549}
+.evidence{margin-top:13px;border-top:1px solid #e0e9ed;padding-top:12px}.evidence strong{color:#136969}
+.space{margin-top:16px}.callout{margin-top:12px;border-radius:8px;background:#edf6f6;padding:12px;color:#194f54}
+details{margin-top:16px;padding:15px 20px}summary{font-weight:650}footer{margin-top:20px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:12px;text-align:left}
+th{color:#536b7b;font-size:13px;font-weight:600}td,th{padding:10px 8px;border-bottom:1px solid #e3eaef}
+td:first-child{font-weight:600}tr:last-child td{border:0}.scroll{overflow:auto}.bar{display:flex;height:16px;border-radius:4px;overflow:hidden;background:#dbe3eb;margin:14px 0}
+.bar i{background:#167d73}.bar i+i{background:#b84932}.big{font-size:30px;font-weight:650}.muted{color:#536c7a}
+@media(max-width:820px){.grid,.cards{grid-template-columns:1fr}main,header>div{padding:18px}nav{margin:0}article{padding:15px}}
+@media print{header,nav,button{display:none}article,details{break-inside:avoid}body{font-size:12px}main{padding:0}}
+</style>
+<header><div>
+<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#167d78"/><path d="M4 22H12L17 10L22 30L27 18L30 22H36" fill="none" stroke="#fff" stroke-width="2.8" stroke-linejoin="round"/></svg>
+<b>AIOps</b><span> / &nbsp; Recorded lab run</span>
+<nav aria-label="View"><button id="investigate" aria-pressed="true">Investigation</button><button id="compare" aria-pressed="false">ML evaluation</button></nav>
+</div></header>
+<main>
+<section id="lab">
+<div class="row"><div><div class="tag">Controlled HTTP traffic</div><h1>Incident investigation</h1></div>
+<div id="services" class="switch" aria-label="Recorded incidents"></div></div>
+<div class="row space"><div><b id="name"></b> &nbsp; <span id="state" class="pill"></span></div><small id="date"></small></div>
+<div id="cards" class="cards"></div>
+<div class="grid">
+<article><div class="row"><h2>Request timeline</h2><div class="switch" id="signals"></div></div>
+<div class="legend"><span style="--c:#c2e8de">Reference</span><span style="--c:#ffe1b3">Fault active</span><span style="--c:#ba475a">Detected</span><span style="--c:#226f50">Resolved</span></div>
+<div id="plot"></div><p class="note">Seconds relative to injection. Each dot covers the preceding 60 seconds. Hover to inspect a reading.</p>
+<details><summary>Reveal the injected fault</summary><p id="truth"></p></details>
+</article>
+<article><div class="tag">Rule evidence</div><h2 id="symptom"></h2><div id="evidence"></div>
+<p class="note space">These findings describe symptoms. The exact cause and real user impact remain unconfirmed.</p></article>
+</div>
+<article class="space"><h2>What did the models say?</h2><div class="scroll"><table><thead><tr><th>Model</th><th>First choice</th><th>Decision</th></tr></thead><tbody id="decisions"></tbody></table></div>
+<p class="note">Only V2 is connected to the operational API for eight-gauge services. Both research models ran offline on the same recorded incident.</p></article>
+<details><summary>Detection rule and additional alerts</summary><p id="alerts"></p>
+<p>The collector polls every five seconds. A failed request or a request longer than 100 ms increments a counter. A positive increase in the last 30 seconds opens an incident. The rule resolves it once the increase clears.</p>
+<p>The separate symptom check looks for two consecutive minute readings with at least twice the usual latency or an increase of at least one percentage point in errors.</p></details>
+</section>
+<section id="benchmark" hidden>
+<div class="tag">External benchmark · AIOps Challenge 2025</div><h1>How well did the models identify faults?</h1>
+<p id="cohort"></p><div class="cards" id="models"></div>
+<article class="space"><h2>Accuracy and coverage</h2>
+<div class="scroll"><table><thead><tr><th>Model</th><th>Inputs</th><th>First choice accuracy</th><th>Macro-F1</th><th>Coverage</th><th>Correct among suggestions</th></tr></thead><tbody id="scores"></tbody></table></div>
+<p class="note">First choice accuracy uses every case before filtering. Macro-F1 gives each fault type equal weight. Coverage counts cases where the model actually offered a suggestion.</p></article>
+<div class="grid"><article><h2>How the comparison works</h2>
+<p>Each fold trains on the other days and predicts one unseen day. V2 summarizes five minutes of incident data. The 48-input model measures changes against three earlier minutes and skips the minute just before the incident. The 42-input model removes six response-rate summaries.</p>
+<p>All three use a random forest. If any input falls outside its training range or the best model score is below 0.50, the model withholds its ranking. Scores are uncalibrated.</p></article>
+<article><h2>Limits of the evidence</h2><p>Benchmark windows start at known fault injections. The lab uses the time the rule detected the problem. Two local injections demonstrate the workflow. They cannot establish accuracy on a new application.</p><p class="note">AgenticOpsEval · CC BY-NC 4.0</p></article></div>
+</section>
+<footer id="source"></footer></main>
+<script id="data" type="application/json">__LAB_JSON__</script>
+<script>
+const data=JSON.parse(document.getElementById('data').textContent);
+const el=id=>document.getElementById(id);
+const put=(id,t)=>el(id).textContent=t;
+function add(node,tag,t,css=''){const item=document.createElement(tag);item.textContent=t;item.className=css;node.append(item);return item}
+function row(id,items){const tr=add(el(id),'tr','');items.forEach(t=>add(tr,'td',t))}
+function press(btn,yes){btn.setAttribute('aria-pressed',String(yes))}
+function view(benchmark){el('lab').hidden=benchmark;el('benchmark').hidden=!benchmark;press(el('compare'),benchmark);press(el('investigate'),!benchmark)}
+el('compare').onclick=()=>{location.hash='evaluation';view(true)};
+el('investigate').onclick=()=>{location.hash='investigation';view(false)};
+window.addEventListener('hashchange',()=>view(location.hash==='#evaluation'));
+const choices=['Latency','Errors','Requests'],units=['ms','%','/s'];
+function graph(c,index){
+  [...el('signals').children].forEach((b,i)=>press(b,i===index));
+  const unit=units[index],key=index+1,high=Math.max(1,...c.series.map(r=>r[key]))*1.12;
+  const x=t=>68+(t+270)*610/600,y=v=>244-v*205/high;
+  let svg='<svg viewBox="0 0 700 280" role="img" aria-label="'+choices[index]+' over time">';
+  for(const [lo,hi,color] of [[c.delay-240,c.delay-60,'#dbf2eb'],[0,c.duration,'#ffedd0']]){
+    svg+='<rect x="'+x(lo)+'" width="'+(x(hi)-x(lo))+'" y="39" height="205" fill="'+color+'"/>';
+  }
+  for(let j=0;j<=4;j++){
+    const v=high*j/4;
+    svg+='<path d="M68 '+y(v)+' H678" stroke="#d7e3e8"/><text text-anchor="end" x="62" y="'+(y(v)+4)+'">'+v.toFixed(1)+unit+'</text>';
+  }
+  for(let j=-240;j<=300;j+=60)svg+='<text x="'+x(j)+'" y="267" text-anchor="middle">'+j+'s</text>';
+  for(const [t,col] of [[c.delay,'#ba475a'],[c.resolved,'#226f50']]){
+    if(t!==null)svg+='<path d="M'+x(t)+' 32 V244" stroke="'+col+'" stroke-dasharray="4 3" stroke-width="2"/>';
+  }
+  let line='',dots='',last=-999;
+  for(const r of c.series){
+    const a=x(r[0]),b=y(r[key]);line+=(r[0]-last>8?'M':'L')+a+' '+b;last=r[0];
+    dots+='<circle class="point" cx="'+a+'" cy="'+b+'" r="2.7" fill="#086f80"><title>'+r[0].toFixed(1)+'s · '+r[key].toFixed(2)+unit+'</title></circle>';
+  }
+  el('plot').innerHTML=svg+'<path fill="none" stroke="#086f80" stroke-width="2.2" d="'+line+'"/>'+dots+'</svg>';
+}
+function show(n){
+  const c=data.cases[n],slow=c.findings.some(f=>f.signal==='latency_seconds');
+  [...el('services').children].forEach((b,i)=>press(b,n===i));
+  put('name',c.service+'  ·  Incident #'+c.id); put('state',c.status);put('date','Injection · '+c.start.slice(0,19).replace('T',' ')+' '+c.start.slice(-6));
+  el('cards').replaceChildren();
+  const active=c.series.filter(r=>r[0]>=0&&r[0]<=c.duration);
+  const tiles=[['Detection time',c.delay.toFixed(2)+' s','From injection to open incident'],
+               ['Peak error rate',Math.max(...active.map(r=>r[2])).toFixed(2)+'%','Highest rolling minute during injection'],
+               ['Resolution after removal',c.resolved===null?'Pending':(c.resolved-c.duration).toFixed(2)+' s','Recorded by the collector']];
+  for(const [title,v,note] of tiles){const tile=add(el('cards'),'div','','card');add(tile,'small',title);add(tile,'b',v);add(tile,'small',note)}
+  el('signals').replaceChildren();choices.forEach((label,i)=>add(el('signals'),'button',label).onclick=()=>graph(c,i));graph(c,slow?0:1);
+  put('truth',c.truth+' · fault label #'+c.label+'. '+c.notes+' The label was used only for evaluation.');
+  document.querySelectorAll('details').forEach(d=>d.open=false);
+  put('symptom',c.findings.length?c.findings.map(f=>f.signal==='latency_seconds'?'Sustained slowdown':'Elevated request failures').join(' and '):'No sustained finding available');
+  el('evidence').replaceChildren();
+  for(const f of c.findings){
+    const group=add(el('evidence'),'div','','evidence');add(group,'strong','Minutes '+f.minutes.join(', '));
+    add(group,'p',f.observation);add(group,'h3','Possible cause','space');add(group,'p',f.possible_cause);
+    add(group,'h3','Potential impact','space');add(group,'p',f.impact_risk);add(group,'p',f.recommended_action,'callout');
+  }
+  put('alerts',c.alerts+' additional alerts opened for this service in the 270 seconds before injection. These are excluded from the labeled detection count.');
+  const reasons={outside_training_range:'Inputs outside training range',inconclusive:'Score below 0.50',insufficient_evidence:'Insufficient measurements',experimental:'Experimental suggestion'};
+  el('decisions').replaceChildren();for(const d of c.decisions){row('decisions',[d.name,d.first||'Withheld',(reasons[d.status]||d.status)+(d.outside.length?' ('+d.outside.length+')':'')])}
+}
+data.cases.forEach((c,i)=>add(el('services'),'button','Incident #'+c.id).onclick=()=>show(i));
+const b=data.benchmark,pct=x=>(x*100).toFixed(2)+'%';
+put('cohort',b.total+' matched cases · '+b.days+' held-out days · '+b.fault_types+' fault types · '+b.excluded+' cases excluded');
+for(const m of b.models){
+  const a=add(el('models'),'article','');add(a,'h2',m.name);add(a,'b',pct(m.accuracy),'big');add(a,'p','First choice accuracy','note');
+  const bar=add(a,'div','','bar');for(const val of [m.correct,m.ranked-m.correct])add(bar,'i','').style.width=pct(val/b.total);
+  add(a,'p',m.correct+' correct · '+(m.ranked-m.correct)+' wrong · '+(b.total-m.ranked)+' withheld','note');
+  row('scores',[m.name,m.inputs,pct(m.accuracy),m.f1.toFixed(4),pct(m.ranked/b.total),m.ranked?m.correct+'/'+m.ranked+' ('+pct(m.correct/m.ranked)+')':'—']);
+}
+put('source','Offline replay · Run '+data.run+' · Isolated lab data · No live connection required');show(0);view(location.hash==='#evaluation');
+</script></html>

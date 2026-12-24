@@ -14,8 +14,12 @@ from urllib.request import Request, urlopen
 import psycopg2
 from psycopg2.extras import Json
 
-from parser import Sample, parse_prometheus_text
-from registry import EventRule, LogRule, MetricRule, ServiceConfig, load_registry
+if __package__:
+    from .parser import Sample, parse_prometheus_text
+    from .registry import EventRule, LogRule, MetricRule, ServiceConfig, load_registry
+else:
+    from parser import Sample, parse_prometheus_text
+    from registry import EventRule, LogRule, MetricRule, ServiceConfig, load_registry
 
 LOGGER = logging.getLogger("aiops.collector")
 TIMEOUT_SECONDS = 5

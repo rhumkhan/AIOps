@@ -1,0 +1,65 @@
+# Optional experimental ML. Only enable for services with one aggregate
+# series per metric. Values must represent one-minute request measurements.
+# These raw names must also be in the collector registry's metric_names.
+services:
+  fault-lab-request-a: &request_gauges
+    request_rate: request_rate
+    latency_seconds: latency_seconds
+    error_rate: error_rate
+    response_rate: response_rate
+    timeout_rate: timeout_rate
+    max_latency_seconds: max_latency_seconds
+    client_error_rate: client_error_rate
+    server_error_rate: server_error_rate
+  fault-lab-request-b: *request_gauges
+  quote-lab-a: *request_gauges
+  quote-lab-b: *request_gauges
+  inventory-lab-1: *request_gauges
+  inventory-lab-2: *request_gauges
+  inventory-lab-3: *request_gauges
+  inventory-lab-4: *request_gauges
+  shipping-lab-1: *request_gauges
+  shipping-lab-2: *request_gauges
+  shipping-lab-3: *request_gauges
+  shipping-lab-4: *request_gauges
+
+# Only these standalone Python fixtures are known to have no JVM or Kubernetes pods.
+unsupported_fault_types:
+  fault-lab-request-a: &standalone [pod failure, pod kill, jvm cpu, jvm gc, jvm exception, jvm latency]
+  fault-lab-request-b: *standalone
+  quote-lab-a: *standalone
+  quote-lab-b: *standalone
+  inventory-lab-1: *standalone
+  inventory-lab-2: *standalone
+  inventory-lab-3: *standalone
+  inventory-lab-4: *standalone
+  shipping-lab-1: *standalone
+  shipping-lab-2: *standalone
+  shipping-lab-3: *standalone
+  shipping-lab-4: *standalone
+
+# Optional serial processing and dependency means, excluded from classifier inputs.
+request_timings:
+  quote-lab-a: &quote_timings
+    processing_duration_seconds: processing_duration_seconds
+    dependency_duration_seconds: dependency_duration_seconds
+  quote-lab-b: *quote_timings
+  inventory-lab-1: *quote_timings
+  inventory-lab-2: *quote_timings
+  inventory-lab-3: *quote_timings
+  inventory-lab-4: *quote_timings
+  shipping-lab-1: *quote_timings
+  shipping-lab-2: *quote_timings
+  shipping-lab-3: *quote_timings
+  shipping-lab-4: *quote_timings
+# Example for an additional service under services:
+#   checkout:
+#     request_rate: request_rate        # requests / second
+#     error_rate: error_rate            # fraction in [0,1]
+#     latency_seconds: latency_seconds  # mean time per request in seconds
+# To select request_shape_v2 add all five gauges below to the same service.
+#     response_rate: response_rate            # responses / second
+#     timeout_rate: timeout_rate              # timeouts / second
+#     max_latency_seconds: max_latency_seconds  # maximum, not p99
+#     client_error_rate: client_error_rate    # fraction in [0,1]
+#     server_error_rate: server_error_rate    # fraction in [0,1]

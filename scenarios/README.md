@@ -2,6 +2,180 @@
 
 > **Status: the synthetic OTLP log-rule demo and isolated availability, metric, and log fault-lab scenarios are available. No faults are injected into Sentinel.**
 
+## Eight controlled workloads
+
+Use a local API connected to the same lab database as the runner. The
+collector polls eight loopback endpoints on ports 9131–9138. The inventory
+and shipping handlers share a test harness and are synthetic fixtures.
+The run takes about ten minutes. Keep the computer awake.
+
+```powershell
+python -m scenarios.run_request_lab --diversity --variable-load
+python -m ml.evaluate_diversity_lab <run-id>
+```
+
+Each fourth request during injection triggers one of these conditions.
+
+| Label | Actual test | Observable evidence |
+|---|---|---|
+| handler CPU work | Bounded arithmetic for 140 ms | Handler thread CPU time |
+| buffer quota | Reject an operation at a 64 KiB application limit | Peak buffer fraction |
+| SQLite delay | Delay a query with a 145 ms SQLite function | Database duration |
+| upstream HTTP failure | Local endpoint returns 503 and caller returns 502 | Downstream failure fraction |
+| code error | Catch a conversion exception and return 500 | Handler exception counter |
+| simulated delivery delay | Caller waits 145 ms after receiving a reply | End-to-end latency only |
+| SQLite storage quota | Reject a write over a 16-page in-memory SQLite limit | Failed write counter |
+| worker restart | Replace a request-processing thread and return 503 | Worker restart counter |
+
+These limits and delays do not exhaust host resources, interrupt external
+networks, or restart containers. The service stays reachable for polling.
+The simulated delivery delay lacks independent network evidence. AIOps
+should describe the slowdown without assigning an exact cause.
+
+One completed run is one split group. To generate future groups, vary
+`--traffic-seed` and use `--rotate 0` through `--rotate 7` to move each
+condition across all endpoints. Keep each run together during evaluation.
+The scenario labels are separate from the 18 external fault classes.
+Do not mix these rows with the 46- or 62-input classifiers.
+
+The evaluator writes a JSON record in `ml/outputs` and stores only
+complete rows in `ml_feature_windows` under `service_diagnostics_v1`.
+It reports matches to signal-based rules separately from API model
+decisions. A rule match measures whether the expected symptom appeared.
+It cannot establish the general accuracy of the learned model.
+
+## Held-out quote service
+
+Use the same database, API, and Python environment described below.
+The evaluator also needs the frozen mixed-model training inputs described
+in [the ML guide](../ml/README.md#multi-source-training-pilot).
+
+```powershell
+python -m scenarios.run_request_lab --quote --variable-load
+python -m ml.evaluate_quote_lab <run-id>
+```
+
+Allow about ten minutes. The WSGI quote service has two instances on
+loopback ports 9126 and 9127, each with a local price endpoint on an
+ephemeral port. Every third quote adds 160 ms of processing on one
+instance and the same delay inside the price endpoint on the other.
+Use `--swap` to exchange them. The rule needs more than one violation
+within 30 seconds. The default request lab retains its original threshold.
+
+The API uses observed serial timings to locate the slowdown. The evaluator
+compares those results with separate injection labels. The API and mixed
+models lack these two exact classes. Their outputs are recorded separately
+in `ml/outputs/quote_lab_<run-id>.json`. The two instances constitute a
+single held-out application. Neither instance enters mixed training.
+
+Run `634610ac-d05f-44b1-ab2b-6a5ad505cb24` on 2026-12-24 detected both
+delays in about five seconds and resolved them 25 and 30 seconds after
+removal. The timing rule matched both injected locations. V2 withheld both
+rankings. The offline mixed forest suggested network delay for both
+with score 0.825. A conflict check added after observing this run withholds
+the processing case on replay. That check still needs independent testing.
+The dependency case remains unconfirmed as a network fault.
+
+## Live request classifier validation
+
+Run from the repository root with Python 3.11+, the
+[local API and Compose database](../README.md#local-api-with-postgresql-in-docker),
+and the [eight-gauge model](../ml/README.md#eight-gauge-comparison).
+The API and evaluator should use the same checkout and local model file.
+Leave the model unchanged during a run. Sentinel and the Compose fault-lab
+profile can stay stopped. A new database includes the evaluation table.
+On an existing database with migrations through 0005, apply the next one.
+
+```powershell
+docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U aiops -d aiops -f /migrations/0006_request_evaluations.sql
+```
+
+With the local API running, start the workload in another terminal.
+
+```powershell
+.\.venv\Scripts\python.exe -u -m scenarios.run_request_lab
+```
+
+Allow about 6 minutes and 20 seconds. The two servers bind only to
+127.0.0.1 on ports 9116 and 9117. They stop when the run ends.
+
+| Phase | Duration | What to watch |
+|---|---:|---|
+| Healthy traffic | 60 s | No failed requests or requests over 100 ms |
+| Injection | 150 s | A returns HTTP 500 on every tenth request. B delays delivery to the client by 130–210 ms on every third request. |
+| Recovery | 170 s | The rule can resolve after its 30-second lookback clears. Collection continues through the five-minute diagnosis window. |
+
+The delay simulates the effect of network latency at the receiver. It
+does not modify the network. An application error and a delayed response
+both increment the same violation counter. The collector evaluates that
+counter independently every five seconds. The classifier sees only eight
+request gauges, excluding the counter, scenario name, service name and label.
+The lab uses one run ID for the pair to keep overlapping observations together.
+
+Use the run ID printed by the runner after collection finishes.
+
+```powershell
+.\.venv\Scripts\python.exe -m ml.evaluate_request_lab <run-id>
+```
+
+The runner initially records each label as `controlled_request_incomplete`.
+Only after recovery collection finishes does it mark both labels as
+`controlled_request_v2`. Leave the machine awake during a run. A clock
+discontinuity, a gap longer than 15 seconds between polls or an interrupted
+worker can invalidate an experiment. Start a fresh pair after an interruption.
+
+The evaluator checks both labels and the collector's `up` timestamps before
+reading diagnoses over HTTP. It requires a 150–165 second injection and no
+gaps over 15 seconds from injection through 170 seconds after removal. This
+allows up to three five-second polling intervals. Failed checks count as
+polls. Missing measurements can still prevent a prediction.
+It records the first result
+in `ml_request_evaluations` and stores complete numeric inputs in
+`ml_feature_windows` under `request_shape_v2`. Repeating the command
+reuses those evaluations. Start a new run to evaluate a new model.
+Open `ml/outputs/request_lab_<run-id>.html` in a browser for the error
+and latency charts. Hover over points for the measured values. The timing
+markers show the injection interval, rule detection and resolution.
+The JSON report is written to `ml/outputs/request_lab_<run-id>.json`.
+It includes detection and recovery times, the highest observed one-minute
+error fraction, mean of the reported latency averages, peak latency and model
+output. It uses the last ten seconds of baseline scrapes and skips the first
+minute after each transition when summarizing the fault and recovery phases.
+
+Count missed detections, missing evidence and model abstentions separately.
+Coverage is the proportion of injections with a prediction. Accuracy among
+ranked cases is undefined when none are ranked. A diagnosis may remain
+`collecting` after the rule resolves. A single paired run demonstrates
+the pipeline and cannot establish cross-application accuracy.
+
+### Compare the pre-incident baseline
+
+Build the [offline candidate](../ml/README.md#experiment-using-a-pre-incident-baseline)
+and start the existing local API on the same database. Use a new paired run.
+
+```powershell
+.\.venv\Scripts\python.exe -u -m scenarios.run_request_lab --baseline --swap
+.\.venv\Scripts\python.exe -m ml.evaluate_request_lab <run-id> --compare-baseline
+```
+
+The first command warms up for 270 seconds. Before injection both services
+need four minutes of flat violation counters with no failed scrapes or
+overlapping incidents. A startup spike can extend the warm-up until four
+minutes after the incident resolves. The runner stops after five extra
+minutes if conditions remain unstable. Add `--variable-load` to vary traffic
+every 45 seconds independently of the fault.
+The second command uses the printed run ID. Allow approximately ten minutes
+for the full run. With `--swap`, service A receives simulated delivery delay
+and B receives code errors. The standard V2 evaluation remains in the database.
+The additional research comparison goes to
+`ml/outputs/request_lab_<run-id>_comparison.html` and the matching JSON.
+It reads three complete earlier minutes, leaves a one-minute gap and
+uses the same five-minute diagnosis window as V2. Missing history,
+a failed scrape or an overlapping incident in the reference period prevents
+the candidate from ranking. Older one-minute warm-ups generally lack enough
+history. Use `AIOPS_LAB_API_PORT` to select another loopback API port if
+running the evaluation on an isolated instance.
+
 ## Controlled log-rule demo
 
 `send_log_rule_demo.py` sends three clearly marked synthetic ERROR records to
