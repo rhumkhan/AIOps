@@ -17,17 +17,36 @@ services:
 
   # ── FastAPI application ────────────────────────────────
   api:
-    build: ./api
+    build:
+      context: .
+      dockerfile: api/Dockerfile
     env_file: .env                  # reads DATABASE_URL
     volumes:
-      - ./registry/diagnosis.yaml:/app/diagnosis.yaml:ro
-      - ./ml/outputs/request_model:/app/request_model:ro
+      - ./registry/diagnosis.yaml:/app/registry/diagnosis.yaml:ro
+      - ./registry/pipelines.yaml:/app/registry/pipelines.yaml:ro
+      - ./registry/shadow.yaml:/app/registry/shadow.yaml:ro
+      - ./ml/outputs/request_model:/app/ml/outputs/request_model:ro
     ports:
       - "8000:8000"                 # host:container — API accessible at localhost:8000
       - "4318:8000"                 # OTLP/HTTP ingestion (traces, metrics, logs)
     depends_on:
       db:
         condition: service_healthy  # wait until Postgres passes pg_isready
+
+  # Explicitly opt in to recording advisory predictions for reviewed services.
+  ml-advisor:
+    profiles: ["ml-advisor"]
+    image: ${COMPOSE_PROJECT_NAME}-api:latest
+    command: ["python", "-u", "-m", "api.advisory", "--watch"]
+    env_file: .env
+    volumes:
+      - ./registry/diagnosis.yaml:/app/registry/diagnosis.yaml:ro
+      - ./registry/pipelines.yaml:/app/registry/pipelines.yaml:ro
+      - ./registry/shadow.yaml:/app/registry/shadow.yaml:ro
+      - ./ml/outputs/request_model:/app/ml/outputs/request_model:ro
+    depends_on:
+      db:
+        condition: service_healthy
 
   # Opt in after setting SENTINEL_URL to an address reachable from Docker.
   collector:

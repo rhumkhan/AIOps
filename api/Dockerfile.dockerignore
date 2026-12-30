@@ -1,0 +1,8 @@
+**
+!api/
+api/*
+!api/*.py
+!api/requirements.txt
+!ml/
+ml/*
+!ml/*.py

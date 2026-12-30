@@ -220,3 +220,44 @@ CREATE TABLE IF NOT EXISTS ml_request_evaluations (
     model_output    JSONB NOT NULL,
     CHECK ((outcome IN ('correct', 'incorrect')) = (prediction IS NOT NULL))
 );
+
+-- Append one assessment per incident and reviewed policy. Ground truth stays separate.
+CREATE TABLE IF NOT EXISTS ml_predictions (
+    incident_id     INTEGER NOT NULL REFERENCES incidents(id),
+    model_sha256    TEXT NOT NULL CHECK (model_sha256 ~ '^[0-9a-f]{64}$'),
+    policy_sha256   TEXT NOT NULL CHECK (policy_sha256 ~ '^[0-9a-f]{64}$'),
+    evaluated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    assessment      JSONB NOT NULL CHECK (assessment ? 'status' AND
+                       assessment->>'status' IN ('suggestion', 'insufficient_evidence')),
+    PRIMARY KEY (incident_id, model_sha256, policy_sha256)
+);
+
+-- Pipeline monitoring uses completed stages, including runs with no incident.
+CREATE TABLE IF NOT EXISTS ml_pipeline_progress (
+    service_id INTEGER REFERENCES services(id),
+    policy TEXT NOT NULL,
+    last_poll TIMESTAMPTZ,
+    counters JSONB NOT NULL DEFAULT '{}',
+    PRIMARY KEY (service_id, policy)
+);
+
+CREATE TABLE IF NOT EXISTS ml_pipeline_windows (
+    id BIGSERIAL PRIMARY KEY,
+    service_id INTEGER NOT NULL REFERENCES services(id),
+    policy TEXT NOT NULL,
+    observed_at TIMESTAMPTZ NOT NULL,
+    instance TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    ordinal BIGINT NOT NULL CHECK (ordinal > 0),
+    measurements JSONB NOT NULL,
+    UNIQUE (service_id, policy, instance, stage, ordinal)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pipeline_history
+    ON ml_pipeline_windows (service_id, policy, stage, observed_at DESC);
+
+CREATE TABLE IF NOT EXISTS ml_pipeline_predictions (
+    window_id BIGINT PRIMARY KEY REFERENCES ml_pipeline_windows(id),
+    evaluated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    assessment JSONB NOT NULL
+);

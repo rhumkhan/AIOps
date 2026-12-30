@@ -80,10 +80,14 @@ def write_dataset(rows, report, folder):
     run = report["run_id"]
     if len(rows) != report["stored"] or any(
         r["split_group_id"] != run or r["label"] != r["fault_type"]
-        or set(r["features"]) != set(COLUMNS) for r in rows
+        or set(r["features"]) != set(COLUMNS)
+        or not all(math.isfinite(v) for v in r["features"].values()) for r in rows
     ):
         raise ValueError("Stored feature rows do not match this run")
-    base = f"diversity_lab_{run}"
+    write_csv_pair(rows, folder, f"diversity_lab_{run}")
+
+
+def write_csv_pair(rows, folder, base):
     with (folder/f"{base}_features.csv").open("w", encoding="utf8", newline="") as features_file, \
             (folder/f"{base}_labels.csv").open("w", encoding="utf8", newline="") as labels_file:
         inputs = csv.DictWriter(features_file, fieldnames=COLUMNS)
@@ -118,7 +122,7 @@ def persist(cur, row, data, values):
             raise ValueError("Stored vector changed. Review the feature version before rebuilding.")
 
 
-def evaluate(cur, run):
+def evaluate(cur, run, *, fetch=None):
     cur.execute("""SELECT f.id AS label_id, f.run_id, f.service_id, s.name AS service,
                           f.incident_id, f.fault_type, f.start_time, f.end_time,
                           i.detected_at, i.resolved_at
@@ -131,7 +135,7 @@ def evaluate(cur, run):
     results = []
     for row in rows:
         gap = check_polling(cur, row)
-        ml, data = diagnose(row)
+        ml, data = diagnose(row, fetch=fetch)
         telemetry = data["telemetry"] if data else {}
         findings = telemetry.get("request_evidence", {}).get("findings", [])
         signals = sorted({key for finding in findings for key in finding.get("operational_signals", {})})
@@ -151,24 +155,29 @@ def evaluate(cur, run):
                 resolved=sum(r["resolution_seconds"] is not None for r in results),
                 stored=sum(bool(r["stored_inputs"]) for r in results),
                 rule_matches=sum(r["match"] for r in results),
-                withheld=sum(r["rule_hypothesis"] is None for r in results))
+                withheld=sum(r["incident"] is not None and r["rule_hypothesis"] is None for r in results))
+
+
+def evaluate_run(run, *, fetch=None):
+    with closing(psycopg2.connect(local_database_url())) as db, db:
+        with db.cursor(cursor_factory=RealDictCursor) as cur:
+            report = evaluate(cur, run, fetch=fetch)
+            rows = export(cur, run)
+    write_dataset(rows, report, OUTPUT)
+    path = OUTPUT / f"diversity_lab_{run}.json"
+    path.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf8")
+    return report, rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_id", type=UUID)
     run = str(parser.parse_args().run_id)
-    with closing(psycopg2.connect(local_database_url())) as db, db:
-        with db.cursor(cursor_factory=RealDictCursor) as cur:
-            report = evaluate(cur, run)
-            rows = export(cur, run)
-    write_dataset(rows, report, OUTPUT)
-    path = OUTPUT / f"diversity_lab_{run}.json"
-    path.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf8")
+    report, _ = evaluate_run(run)
     print({k: v for k, v in report.items() if k != "results"})
     for r in report["results"]:
         print(r["incident"], r["truth"], r["rule_hypothesis"], r["stored_inputs"], r["model"]["status"])
-    print("Saved", path)
+    print("Saved", OUTPUT / f"diversity_lab_{run}.json")
 
 
 if __name__ == "__main__":

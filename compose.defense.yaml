@@ -1,0 +1,38 @@
+# Local replay using a dedicated Docker volume. Run alongside the normal stack.
+name: aiops-defense
+services:
+  db:
+    image: postgres:16
+    env_file: .env
+    ports:
+      - "127.0.0.1:55435:5432"
+    volumes:
+      - replay-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 12
+  api:
+    image: aiops-platform-api:latest
+    env_file: .env
+    environment:
+      AIOPS_HYBRID_SHADOW: "true"
+      PGOPTIONS: "-c default_transaction_read_only=on"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8016:8000"
+    volumes:
+      - ./registry/diagnosis.yaml:/app/registry/diagnosis.yaml:ro
+      - ./registry/shadow.yaml:/app/registry/shadow.yaml:ro
+      - ./ml/outputs/request_model:/app/ml/outputs/request_model:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  replay-data:

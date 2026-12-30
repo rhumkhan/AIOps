@@ -36,14 +36,17 @@ def classify(ml, truth):
     return ("correct" if prediction == truth else "incorrect"), prediction
 
 
-def diagnose(row):
+def diagnose(row, *, fetch=None):
     # Only the incident ID goes to the classifier. Never send the injected cause.
     if row["incident_id"] is None:
         return {"status": "not_detected", "candidates": []}, None
-    port = int(os.getenv("AIOPS_LAB_API_PORT", "8000"))
-    url = f"http://127.0.0.1:{port}/incidents/{row['incident_id']}/diagnosis"
-    with urlopen(url, timeout=30) as response:
-        data = json.load(response)
+    if fetch is None:
+        port = int(os.getenv("AIOPS_LAB_API_PORT", "8000"))
+        url = f"http://127.0.0.1:{port}/incidents/{row['incident_id']}/diagnosis"
+        with urlopen(url, timeout=30) as response:
+            data = json.load(response)
+    else:
+        data = fetch(row["incident_id"])
     incident = data["incident"]
     ml = data["ml"]
     if (incident["id"] != row["incident_id"] or incident["service"] != row["service"]

@@ -2,6 +2,86 @@
 
 > **Status: the synthetic OTLP log-rule demo and isolated availability, metric, and log fault-lab scenarios are available. No faults are injected into Sentinel.**
 
+## CSV export validation with frozen rules and model
+
+This experiment uses a separate CSV handler with the document search
+fixture's loopback HTTP server, SQLite lookup and rolling telemetry.
+The six instances on ports 9151–9156 are isolated from monitored apps.
+Use the local lab database and the existing
+[`selective_request_v1_offline.joblib`](../ml/README.md#healthy-controls-and-unsupported-causes)
+from the rotation training runs. The experiment takes about ten minutes.
+
+```powershell
+python -m scenarios.run_request_lab --export-lab --variable-load
+python -m ml.evaluate_export_lab <run-id>
+```
+
+Before traffic starts, the runner records the model, rule and configuration
+file hashes in `ml/outputs/export_lab_<run-id>_versions.json`. Keep the
+matching files for evaluation. A mismatch stops scoring. Use only local
+model artifacts you trust.
+
+Each request waits 36 ms before CSV generation. This simulates batching
+and tests slowdowns against a higher reference latency. Every fifth
+request during the 150-second injection period receives the configured
+change. Use `--swap` to reverse the assignments on a subsequent run.
+
+| Condition | Intervention | Intended evaluation |
+|---|---|---|
+| Healthy control | No change | Count any alerts |
+| Code error | Invalid document metadata during CSV conversion | Known application error |
+| SQLite delay | Temporary writer lock on the instance's private index | Known database delay |
+| Handler CPU work | Repeat CSV serialization for 125 ms | Known processing load |
+| Capacity rejection | Return HTTP 503 without raising an exception | Unfamiliar server error |
+| Encoder lock wait | Wait up to 140 ms on a private lock | Unfamiliar processing delay |
+
+The read-only evaluator selects windows relative to detection. It records
+missed incidents separately from withheld causes and keeps predictions
+on traffic without an incident in shadow mode. Compare original rules,
+the selective model, expanded rules and hybrid results on the same
+incidents in `ml/outputs/export_lab_<run-id>.json`.
+
+## Held-out document search application
+
+Use the same local database settings as the request lab. Run from the
+repository root, with the Python environment for the API, collector and
+offline models. Collecting traffic takes about ten minutes. Evaluation
+requires both frozen rotation_v1 forests from
+[`ml.train_diversity_model`](../ml/README.md#offline-training-on-rotation_v1).
+
+```powershell
+python -m scenarios.run_request_lab --search --variable-load
+python -m ml.evaluate_search_lab <run-id>
+```
+
+The search application uses its own threaded HTTP server, load generator,
+rolling metrics and temporary SQLite index. It shares the AIOps collector
+and evaluation window with the earlier workloads. Five instances serve
+the same document search on loopback ports 9141 through 9145. The runner
+rotates the assignments in reverse order if given `--swap`.
+
+| Case | Change during the 150-second experiment | Evaluation purpose |
+|---|---|---|
+| Healthy control | No change | Count false alerts |
+| Code error | Corrupt a returned document's metadata, causing a JSON parsing exception and HTTP 500 | Known fault |
+| SQLite delay | Hold a private SQLite writer lock for 130 ms while reading | Known fault |
+| Rate limiting | Return HTTP 429 | Unknown fault |
+| Admission delay | Wait 160 ms before processing the query | Unknown fault |
+
+Each change affects every fifth search on that instance. The handler
+measures latency from request admission to response preparation. Search
+metrics use a 60-second window and fixed reference budgets of 64 KiB per
+response and 1 MiB for the index. The control has a ground-truth row in
+`fault_labels` for auditing. Its presence does not indicate a failure.
+All five rows share one run ID and stay outside the rotation training set.
+
+The evaluator checks actual incidents and recovery. When no incident
+opened, it also computes a separate offline prediction from the first
+five minutes of the experiment. These predictions cannot create an
+incident and receive no credit for detecting a fault. Inspect
+`ml/outputs/search_lab_<run-id>.json` for model hashes, withheld
+predictions, operational findings and healthy false alerts.
+
 ## Eight controlled workloads
 
 Use a local API connected to the same lab database as the runner. The
@@ -36,6 +116,44 @@ One completed run is one split group. To generate future groups, vary
 `--traffic-seed` and use `--rotate 0` through `--rotate 7` to move each
 condition across all endpoints. Keep each run together during evaluation.
 The scenario labels are separate from the 18 external fault classes.
+
+### Collect a resumable batch
+
+Run from the project root with the Python environment used for the
+collector, API and ML evaluator. Use a migrated local lab database.
+`AIOPS_DB_PORT` selects its local PostgreSQL port. The batch runs the
+same diagnosis handler in the Python process, so it needs no API server.
+Leave the computer awake during collection.
+
+```powershell
+python -m scenarios.run_diversity_batch --batch rotation --runs 16 --plan
+python -m scenarios.run_diversity_batch --batch rotation --runs 16 --limit 2
+python -m scenarios.run_diversity_batch --batch rotation --resume --limit 2
+python -m scenarios.run_diversity_batch --batch rotation --resume --limit 0
+```
+
+The first command previews the schedule without connecting to PostgreSQL.
+The second collects up to two new groups, about 20 minutes. Repeat the
+third command to continue. The fourth re-evaluates completed groups
+without starting new traffic. Omit `--limit` on the initial command to
+run the entire schedule. Each group needs at least 590 seconds, plus any
+extra time needed for a stable baseline. To include earlier completed
+groups, supply `--include` followed by their run UUIDs on the initial
+command. The count in `--runs` covers only the new groups.
+
+The schedule rotates eight faults across eight endpoints under both
+traffic profiles. Adjacent runs exchange handlers. The workload adds the
+port to the traffic seed, so the batch advances the seed by eight per run.
+Choose a new starting `--seed` for subsequent batches to avoid repeating
+the same request timing. Sixteen runs with the default seed use 821
+through 941 in increments of eight. The next batch can start at 949.
+
+Keep `ml/outputs/diversity_batch_<name>_state.json` with its database.
+The checkpoint records each attempt before traffic starts. A restart
+checks completion against stored labels, skips finished groups and uses
+a fresh UUID for interrupted attempts. A failed evaluation can be retried
+with `--resume --limit 0`. The evaluation checks the incident identity,
+polling intervals, injection times and feature completeness before export.
 Do not mix these rows with the 46- or 62-input classifiers.
 
 The evaluator writes a JSON record in `ml/outputs` and stores only

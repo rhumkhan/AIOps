@@ -4,6 +4,8 @@
 .env.example
 .venv
 venv
+ml/data/
+ml/outputs/
 __pycache__
 *.py[cod]
 

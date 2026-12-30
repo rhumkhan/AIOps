@@ -1,4 +1,4 @@
-"""Run two isolated workloads through the real collector in one evaluation group."""
+"""Run isolated workloads through the real collector in one evaluation group."""
 
 import argparse
 import time
@@ -48,10 +48,12 @@ def collect(db, workloads, seconds):
         time.sleep(max(0, min(end, before + workloads[0][0].scrape_interval_seconds) - time.monotonic()))
 
 
-def main():
+def main(argv=None, *, on_start=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--quote", action="store_true", help="Run the independent quote service experiment")
+    mode.add_argument("--search", action="store_true", help="Run the held-out search service and healthy control")
+    mode.add_argument("--export-lab", action="store_true", help="Validate frozen policies on CSV exports")
     mode.add_argument("--diversity", action="store_true", help="Run eight bounded inventory and shipping faults")
     parser.add_argument("--rotate", type=int, choices=range(8), default=0,
                         help="Rotate the diversity assignments across the eight endpoints")
@@ -61,12 +63,24 @@ def main():
     parser.add_argument("--swap", action="store_true", help="Exchange the faults between the two workloads")
     parser.add_argument("--variable-load", action="store_true",
                         help="Cycle through three traffic levels every 45 seconds, independent of injection")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not args.diversity and (args.rotate or args.traffic_seed != 812):
         parser.error("--rotate and --traffic-seed require --diversity")
     faults = dict(FAULTS)
     registry, factory, ports = REGISTRY, Workload, (9116, 9117)
     scenario = "controlled_request_v2"
+    if args.export_lab:
+        from .export_target import ExportWorkload
+        registry, factory, ports = REGISTRY.with_name("export-lab.yaml"), ExportWorkload, ExportWorkload.ports
+        faults = {f"export-lab-{i}": fault for i, fault in enumerate(factory.cases, 1)}
+        scenario = "controlled_export_v1"
+        args.baseline = True
+    if args.search:
+        from .search_target import CASES, PORTS, SearchWorkload
+        registry, factory, ports = REGISTRY.with_name("search-lab.yaml"), SearchWorkload, PORTS
+        faults = {f"search-lab-{i}": fault for i, fault in enumerate(CASES, 1)}
+        scenario = "controlled_search_v1"
+        args.baseline = True
     if args.diversity:
         from .diversity_target import DiversityWorkload
         registry, factory, ports = REGISTRY.with_name("diversity-lab.yaml"), DiversityWorkload, range(9131, 9139)
@@ -90,6 +104,11 @@ def main():
         if not cur.fetchone()[0]:
             raise RuntimeError("A request-lab run is already active")
         db.commit()
+        if args.export_lab:
+            from .export_manifest import freeze
+            freeze(run_id)
+        if on_start is not None:
+            on_start(run_id)
         workloads = []
         for service in services:
             port = urlsplit(service.base_url).port
@@ -165,6 +184,8 @@ def main():
         with db:
             if args.diversity and any(t.injections < 2 for _, t in workloads):
                 raise RuntimeError("An injected fault did not occur at least twice")
+            if (args.search or args.export_lab) and any(t.injections < 2 for _, t in workloads if t.fault != "healthy control"):
+                raise RuntimeError("Incomplete application experiment")
             cur.execute("""UPDATE fault_labels SET scenario=%s
                            WHERE run_id=%s AND scenario='controlled_request_incomplete'""",
                         (scenario, str(run_id)))
@@ -173,7 +194,12 @@ def main():
         module = "evaluate_quote_lab" if args.quote else "evaluate_request_lab"
         if args.diversity:
             module = "evaluate_diversity_lab"
+        if args.search:
+            module = "evaluate_search_lab"
+        if args.export_lab:
+            module = "evaluate_export_lab"
         print(f"Evaluate with python -m ml.{module} {run_id}", flush=True)
+    return run_id
 
 
 if __name__ == "__main__":

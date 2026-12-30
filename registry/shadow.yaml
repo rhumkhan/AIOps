@@ -1,0 +1,15 @@
+# Review mappings in diagnosis.yaml before enabling either comparison.
+advisory_sha256: "4d1c976bcbcf34fcd8094ae9816034973a55ed8ba9a604f12f0f837732d47c8c"
+model_sha256: "4f695648ed2112f2cd866b64771f5910c9f3d4d72b89f52b0dab702ce97cfc6d"
+services:
+  - search-lab-1
+  - search-lab-2
+  - search-lab-3
+  - search-lab-4
+  - search-lab-5
+  - export-lab-1
+  - export-lab-2
+  - export-lab-3
+  - export-lab-4
+  - export-lab-5
+  - export-lab-6

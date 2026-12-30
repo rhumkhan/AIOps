@@ -1,15 +1,19 @@
 """AIOps Platform — REST API."""
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Path
 
-try:  # Supports both Docker's ``main:app`` and local ``api.main:app`` imports.
-    from .diagnosis import router as diagnosis_router
+try:  # Docker and the host launcher both use api.main:app.
+    from . import advisory, diagnosis, pipeline
     from .incidents import router as incidents_router
     from .otlp import router as otlp_router
+    from .shadow import router as shadow_router, schedule_shadow
 except ImportError:
-    from diagnosis import router as diagnosis_router
+    import advisory
+    import diagnosis
+    import pipeline
     from incidents import router as incidents_router
     from otlp import router as otlp_router
+    from shadow import router as shadow_router, schedule_shadow
 
 app = FastAPI(
     title="AIOps Platform",
@@ -19,7 +23,17 @@ app = FastAPI(
 
 app.include_router(otlp_router)
 app.include_router(incidents_router)
-app.include_router(diagnosis_router)
+app.include_router(shadow_router)
+app.include_router(pipeline.router)
+
+
+@app.get("/incidents/{incident_id}/diagnosis", dependencies=[Depends(schedule_shadow)])
+def incident_diagnosis(incident_id: int = Path(ge=1, le=2147483647), include_advisory: bool = False):
+    """Read the original diagnosis and optionally its recorded ML assessment."""
+    report = diagnosis.diagnosis(incident_id)
+    if include_advisory:
+        report["advisory"] = advisory.lookup(report["incident"])
+    return report
 
 
 @app.get("/health")

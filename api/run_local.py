@@ -21,6 +21,8 @@ def local_database_url():
 
 def main():
     os.environ["DATABASE_URL"] = local_database_url()
+    config = dotenv_values(Path(__file__).resolve().parents[1] / ".env")
+    os.environ.setdefault("AIOPS_HYBRID_SHADOW", config.get("AIOPS_HYBRID_SHADOW") or "false")
     with ExitStack() as stack:
         sockets = []
         for port in (8000, 4318):

@@ -1,0 +1,53 @@
+services:
+  - &target
+    name: export-lab-1
+    base_url: http://127.0.0.1:9151
+    scrape_interval_seconds: 5
+    default_labels: {env: fault-lab}
+    metric_names:
+      - up
+      - request_violations_total
+      - request_rate
+      - latency_seconds
+      - error_rate
+      - response_rate
+      - timeout_rate
+      - max_latency_seconds
+      - client_error_rate
+      - server_error_rate
+      - dependency_duration_seconds
+      - processing_duration_seconds
+      - database_duration_seconds
+      - dependency_error_rate
+      - handler_cpu_seconds
+      - buffer_usage_ratio
+      - storage_usage_ratio
+      - worker_restarts_total
+      - storage_write_failures_total
+      - handler_exceptions_total
+    metric_rules:
+      - name: request_violations
+        metric: request_violations_total
+        detection: increase
+        lookback_seconds: 30
+        threshold: 1
+        severity: medium
+        title: Repeated request failures or slow responses
+        probable_root_cause: Multiple requests failed or took over 100 ms. Check application errors and dependency latency.
+        impact_assessment: Similar symptoms could delay or interrupt a user operation. These requests are isolated lab traffic.
+        recommended_action: Compare response status and request duration with the healthy baseline.
+  - <<: *target
+    name: export-lab-2
+    base_url: http://127.0.0.1:9152
+  - <<: *target
+    name: export-lab-3
+    base_url: http://127.0.0.1:9153
+  - <<: *target
+    name: export-lab-4
+    base_url: http://127.0.0.1:9154
+  - <<: *target
+    name: export-lab-5
+    base_url: http://127.0.0.1:9155
+  - <<: *target
+    name: export-lab-6
+    base_url: http://127.0.0.1:9156

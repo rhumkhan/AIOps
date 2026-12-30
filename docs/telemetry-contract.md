@@ -42,6 +42,23 @@ occurrence count is reached within the lookback window; matching records are
 attached as evidence. A log match is evidence of the reported event, not proof
 of root cause or user impact.
 
+## Optional batch pipeline monitoring
+
+In `registry/pipelines.yaml`, map the process identity gauge (value 1
+and a unique label per start), stage duration sum in seconds, stage count
+and stage outcomes. Each stage needs one sum and one count per poll.
+Successful and failed outcome counters must add up to the stage count.
+Every metric must share the collector timestamp and a successful up sample.
+An increment of one yields a duration delta. The worker skips count gaps
+and expects a new process identity when counters reset. One producer per
+profile is supported. Keep the identity stable for the life of its counters.
+
+Optionally map stage names to source labels. Provide the last output count,
+a binary fallback gauge and fetch counters by success or failure for each
+source. Use a distinct source per stage. Missing fields cannot be assumed
+to be zero. The collector must allow all mapped names. See
+[pipeline monitoring](../ml/PIPELINE.md) for decisions and limitations.
+
 ## Canonical metrics
 | Name | Meaning | Unit |
 |---|---|---|

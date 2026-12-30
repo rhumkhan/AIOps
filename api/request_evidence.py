@@ -115,8 +115,10 @@ def explain_requests(before, during):
             cause = "The service or an upstream dependency may be returning server errors."
             action = "Inspect error logs and dependency responses for the affected routes and times."
         elif matching == ["client_error_rate"]:
-            cause = "The service may be rejecting requests during validation or authorization."
-            action = "Compare rejected status codes, request formats and recent API changes."
+            cause = ("More requests returned 4xx responses. The aggregate rate cannot distinguish "
+                     "rate limiting, access restrictions or invalid requests.")
+            action = ("Group 4xx responses by status code and route. Check rate limits for 429, "
+                      "credentials and permissions for 401 or 403, and request formats for 400 or 422.")
         findings.append({
             "signal": "error_rate", "minutes": elevated, "corroborating_signals": matching,
             "observation": "The failed request fraction rose at least one percentage point above its reference.",

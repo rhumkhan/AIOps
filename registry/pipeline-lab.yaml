@@ -1,0 +1,16 @@
+# Only used by the isolated local validation. No services are registered for live scraping.
+instance_metric: batch_info
+instance_label: execution
+stage_label: step
+count: step_count
+sum: step_duration_sum
+outcomes: step_outcomes
+outcome_label: result
+success: completed
+failure: failed
+sources:
+  transform: batch
+source_label: input
+records: last_output_rows
+fallback: fallback_active
+fetches: reads_total

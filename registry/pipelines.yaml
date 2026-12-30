@@ -1,0 +1,20 @@
+# Each stage has its own baseline. Map one process/start series and stage counters.
+services:
+  sentinel:
+    instance_metric: sentinel_info
+    instance_label: started_at
+    stage_label: stage
+    count: sentinel_pipeline_stage_duration_seconds_count
+    sum: sentinel_pipeline_stage_duration_seconds_sum
+    outcomes: sentinel_pipeline_stage_total
+    outcome_label: status
+    success: ok
+    failure: error
+    sources:
+      fetch_acled: acled
+      fetch_worldbank: worldbank
+      fetch_gdelt: gdelt
+    source_label: source
+    records: sentinel_source_records_last
+    fallback: sentinel_source_fallback_served
+    fetches: sentinel_source_fetch_total

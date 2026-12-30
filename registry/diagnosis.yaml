@@ -22,6 +22,17 @@ services:
   shipping-lab-2: *request_gauges
   shipping-lab-3: *request_gauges
   shipping-lab-4: *request_gauges
+  search-lab-1: *request_gauges
+  search-lab-2: *request_gauges
+  search-lab-3: *request_gauges
+  search-lab-4: *request_gauges
+  search-lab-5: *request_gauges
+  export-lab-1: *request_gauges
+  export-lab-2: *request_gauges
+  export-lab-3: *request_gauges
+  export-lab-4: *request_gauges
+  export-lab-5: *request_gauges
+  export-lab-6: *request_gauges
 
 # Only these standalone Python fixtures are known to have no JVM or Kubernetes pods.
 unsupported_fault_types:
@@ -37,6 +48,17 @@ unsupported_fault_types:
   shipping-lab-2: *standalone
   shipping-lab-3: *standalone
   shipping-lab-4: *standalone
+  search-lab-1: *standalone
+  search-lab-2: *standalone
+  search-lab-3: *standalone
+  search-lab-4: *standalone
+  search-lab-5: *standalone
+  export-lab-1: *standalone
+  export-lab-2: *standalone
+  export-lab-3: *standalone
+  export-lab-4: *standalone
+  export-lab-5: *standalone
+  export-lab-6: *standalone
 
 # Optional serial processing and dependency means, excluded from classifier inputs.
 request_timings:
@@ -52,6 +74,17 @@ request_timings:
   shipping-lab-2: *quote_timings
   shipping-lab-3: *quote_timings
   shipping-lab-4: *quote_timings
+  search-lab-1: *quote_timings
+  search-lab-2: *quote_timings
+  search-lab-3: *quote_timings
+  search-lab-4: *quote_timings
+  search-lab-5: *quote_timings
+  export-lab-1: *quote_timings
+  export-lab-2: *quote_timings
+  export-lab-3: *quote_timings
+  export-lab-4: *quote_timings
+  export-lab-5: *quote_timings
+  export-lab-6: *quote_timings
 # Example for an additional service under services:
 #   checkout:
 #     request_rate: request_rate        # requests / second

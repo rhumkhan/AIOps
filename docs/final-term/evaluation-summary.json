@@ -1,0 +1,625 @@
+{
+  "date": "2026-12-29",
+  "base_commit": "a58aea8",
+  "scope": "working tree, including local changes",
+  "request_matrix": {
+    "rows": 288,
+    "columns": 11,
+    "targets": {
+      "healthy": 144,
+      "handler CPU work": 18,
+      "buffer quota": 18,
+      "SQLite delay": 18,
+      "upstream HTTP failure": 18,
+      "code error": 18,
+      "insufficient_evidence": 18,
+      "SQLite storage quota": 18,
+      "worker restart": 18
+    }
+  },
+  "request": {
+    "lab": {
+      "rule": {
+        "correct": 122,
+        "wrong": 0,
+        "withheld": 22,
+        "unsupported_issued": 0
+      },
+      "ml": {
+        "correct": 117,
+        "wrong": 0,
+        "withheld": 27,
+        "unsupported_issued": 0
+      },
+      "expanded_rule": {
+        "correct": 126,
+        "wrong": 0,
+        "withheld": 18,
+        "unsupported_issued": 0
+      },
+      "hybrid": {
+        "correct": 126,
+        "wrong": 0,
+        "withheld": 18,
+        "unsupported_issued": 0
+      }
+    },
+    "search": {
+      "rule": {
+        "correct": 2,
+        "wrong": 0,
+        "withheld": 2,
+        "unsupported_issued": 0
+      },
+      "ml": {
+        "correct": 1,
+        "wrong": 0,
+        "withheld": 3,
+        "unsupported_issued": 0
+      },
+      "expanded_rule": {
+        "correct": 2,
+        "wrong": 0,
+        "withheld": 2,
+        "unsupported_issued": 0
+      },
+      "hybrid": {
+        "correct": 2,
+        "wrong": 0,
+        "withheld": 2,
+        "unsupported_issued": 0
+      }
+    },
+    "export": {
+      "rule": {
+        "correct": 1,
+        "wrong": 0,
+        "withheld": 4,
+        "unsupported_issued": 0
+      },
+      "ml": {
+        "correct": 3,
+        "wrong": 0,
+        "withheld": 2,
+        "unsupported_issued": 0
+      },
+      "expanded_rule": {
+        "correct": 3,
+        "wrong": 0,
+        "withheld": 2,
+        "unsupported_issued": 0
+      },
+      "hybrid": {
+        "correct": 3,
+        "wrong": 0,
+        "withheld": 2,
+        "unsupported_issued": 0
+      }
+    }
+  },
+  "batch_initial": {
+    "rule": {
+      "tp": 96,
+      "fp": 2,
+      "tn": 94,
+      "fn": 0,
+      "withheld": 0,
+      "partial_hits": 48,
+      "delay_hits": 48,
+      "precision": 0.9795918367346939,
+      "recall": 1.0,
+      "f1": 0.9896907216494846,
+      "coverage": 1.0
+    },
+    "original_forest": {
+      "tp": 94,
+      "fp": 19,
+      "tn": 77,
+      "fn": 2,
+      "withheld": 0,
+      "partial_hits": 46,
+      "delay_hits": 48,
+      "precision": 0.831858407079646,
+      "recall": 0.9791666666666666,
+      "f1": 0.8995215311004785,
+      "coverage": 1.0
+    },
+    "mad": {
+      "tp": 96,
+      "fp": 12,
+      "tn": 84,
+      "fn": 0,
+      "withheld": 0,
+      "partial_hits": 48,
+      "delay_hits": 48,
+      "precision": 0.8888888888888888,
+      "recall": 1.0,
+      "f1": 0.9411764705882353,
+      "coverage": 1.0
+    },
+    "directional_forest": {
+      "tp": 38,
+      "fp": 14,
+      "tn": 82,
+      "fn": 58,
+      "withheld": 0,
+      "partial_hits": 0,
+      "delay_hits": 38,
+      "precision": 0.7307692307692307,
+      "recall": 0.3958333333333333,
+      "f1": 0.5135135135135135,
+      "coverage": 1.0
+    },
+    "combined": {
+      "tp": 96,
+      "fp": 14,
+      "tn": 82,
+      "fn": 0,
+      "withheld": 0,
+      "partial_hits": 48,
+      "delay_hits": 48,
+      "precision": 0.8727272727272727,
+      "recall": 1.0,
+      "f1": 0.9320388349514563,
+      "coverage": 1.0
+    }
+  },
+  "batch_extended": {
+    "rule": {
+      "tp": 96,
+      "fp": 9,
+      "tn": 87,
+      "fn": 48,
+      "withheld": 0,
+      "partial_hits": 48,
+      "delay_hits": 48,
+      "moderate_hits": 0,
+      "precision": 0.9142857142857143,
+      "recall": 0.6666666666666666,
+      "f1": 0.7710843373493976,
+      "coverage": 1.0
+    },
+    "original_forest": {
+      "tp": 107,
+      "fp": 17,
+      "tn": 79,
+      "fn": 37,
+      "withheld": 0,
+      "partial_hits": 32,
+      "delay_hits": 48,
+      "moderate_hits": 27,
+      "precision": 0.8629032258064516,
+      "recall": 0.7430555555555556,
+      "f1": 0.7985074626865671,
+      "coverage": 1.0
+    },
+    "mad": {
+      "tp": 103,
+      "fp": 1,
+      "tn": 95,
+      "fn": 41,
+      "withheld": 0,
+      "partial_hits": 48,
+      "delay_hits": 48,
+      "moderate_hits": 7,
+      "precision": 0.9903846153846154,
+      "recall": 0.7152777777777778,
+      "f1": 0.8306451612903226,
+      "coverage": 1.0
+    },
+    "directional_forest": {
+      "tp": 59,
+      "fp": 0,
+      "tn": 96,
+      "fn": 85,
+      "withheld": 0,
+      "partial_hits": 16,
+      "delay_hits": 27,
+      "moderate_hits": 16,
+      "precision": 1.0,
+      "recall": 0.4097222222222222,
+      "f1": 0.5812807881773399,
+      "coverage": 1.0
+    },
+    "combined": {
+      "tp": 112,
+      "fp": 1,
+      "tn": 95,
+      "fn": 32,
+      "withheld": 0,
+      "partial_hits": 48,
+      "delay_hits": 48,
+      "moderate_hits": 16,
+      "precision": 0.9911504424778761,
+      "recall": 0.7777777777777778,
+      "f1": 0.8715953307392996,
+      "coverage": 1.0
+    },
+    "calibrated_mad": {
+      "tp": 112,
+      "fp": 10,
+      "tn": 86,
+      "fn": 32,
+      "withheld": 0,
+      "partial_hits": 48,
+      "delay_hits": 48,
+      "moderate_hits": 16,
+      "precision": 0.9180327868852459,
+      "recall": 0.7777777777777778,
+      "f1": 0.8421052631578947,
+      "coverage": 1.0
+    },
+    "rule_or_calibrated": {
+      "tp": 112,
+      "fp": 10,
+      "tn": 86,
+      "fn": 32,
+      "withheld": 0,
+      "partial_hits": 48,
+      "delay_hits": 48,
+      "moderate_hits": 16,
+      "precision": 0.9180327868852459,
+      "recall": 0.7777777777777778,
+      "f1": 0.8421052631578947,
+      "coverage": 1.0
+    },
+    "corroborated": {
+      "tp": 107,
+      "fp": 10,
+      "tn": 86,
+      "fn": 37,
+      "withheld": 0,
+      "partial_hits": 48,
+      "delay_hits": 48,
+      "moderate_hits": 11,
+      "precision": 0.9145299145299145,
+      "recall": 0.7430555555555556,
+      "f1": 0.8199233716475096,
+      "coverage": 1.0
+    }
+  },
+  "batch_extended_by_workload": {
+    "sqlite": {
+      "rule": {
+        "tp": 32,
+        "fp": 0,
+        "tn": 32,
+        "fn": 16,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 0,
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "coverage": 1.0
+      },
+      "original_forest": {
+        "tp": 40,
+        "fp": 0,
+        "tn": 32,
+        "fn": 8,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 8,
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "f1": 0.9090909090909091,
+        "coverage": 1.0
+      },
+      "mad": {
+        "tp": 32,
+        "fp": 0,
+        "tn": 32,
+        "fn": 16,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 0,
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "coverage": 1.0
+      },
+      "directional_forest": {
+        "tp": 16,
+        "fp": 0,
+        "tn": 32,
+        "fn": 32,
+        "withheld": 0,
+        "partial_hits": 0,
+        "delay_hits": 16,
+        "moderate_hits": 0,
+        "precision": 1.0,
+        "recall": 0.3333333333333333,
+        "f1": 0.5,
+        "coverage": 1.0
+      },
+      "combined": {
+        "tp": 32,
+        "fp": 0,
+        "tn": 32,
+        "fn": 16,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 0,
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "coverage": 1.0
+      },
+      "calibrated_mad": {
+        "tp": 38,
+        "fp": 0,
+        "tn": 32,
+        "fn": 10,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 6,
+        "precision": 1.0,
+        "recall": 0.7916666666666666,
+        "f1": 0.8837209302325582,
+        "coverage": 1.0
+      },
+      "rule_or_calibrated": {
+        "tp": 38,
+        "fp": 0,
+        "tn": 32,
+        "fn": 10,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 6,
+        "precision": 1.0,
+        "recall": 0.7916666666666666,
+        "f1": 0.8837209302325582,
+        "coverage": 1.0
+      },
+      "corroborated": {
+        "tp": 35,
+        "fp": 0,
+        "tn": 32,
+        "fn": 13,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 3,
+        "precision": 1.0,
+        "recall": 0.7291666666666666,
+        "f1": 0.8433734939759037,
+        "coverage": 1.0
+      }
+    },
+    "gzip": {
+      "rule": {
+        "tp": 32,
+        "fp": 0,
+        "tn": 32,
+        "fn": 16,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 0,
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "coverage": 1.0
+      },
+      "original_forest": {
+        "tp": 48,
+        "fp": 5,
+        "tn": 27,
+        "fn": 0,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 16,
+        "precision": 0.9056603773584906,
+        "recall": 1.0,
+        "f1": 0.9504950495049505,
+        "coverage": 1.0
+      },
+      "mad": {
+        "tp": 39,
+        "fp": 1,
+        "tn": 31,
+        "fn": 9,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 7,
+        "precision": 0.975,
+        "recall": 0.8125,
+        "f1": 0.8863636363636364,
+        "coverage": 1.0
+      },
+      "directional_forest": {
+        "tp": 43,
+        "fp": 0,
+        "tn": 32,
+        "fn": 5,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 11,
+        "moderate_hits": 16,
+        "precision": 1.0,
+        "recall": 0.8958333333333334,
+        "f1": 0.945054945054945,
+        "coverage": 1.0
+      },
+      "combined": {
+        "tp": 48,
+        "fp": 1,
+        "tn": 31,
+        "fn": 0,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 16,
+        "precision": 0.9795918367346939,
+        "recall": 1.0,
+        "f1": 0.9896907216494846,
+        "coverage": 1.0
+      },
+      "calibrated_mad": {
+        "tp": 39,
+        "fp": 1,
+        "tn": 31,
+        "fn": 9,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 7,
+        "precision": 0.975,
+        "recall": 0.8125,
+        "f1": 0.8863636363636364,
+        "coverage": 1.0
+      },
+      "rule_or_calibrated": {
+        "tp": 39,
+        "fp": 1,
+        "tn": 31,
+        "fn": 9,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 7,
+        "precision": 0.975,
+        "recall": 0.8125,
+        "f1": 0.8863636363636364,
+        "coverage": 1.0
+      },
+      "corroborated": {
+        "tp": 39,
+        "fp": 1,
+        "tn": 31,
+        "fn": 9,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 7,
+        "precision": 0.975,
+        "recall": 0.8125,
+        "f1": 0.8863636363636364,
+        "coverage": 1.0
+      }
+    },
+    "json": {
+      "rule": {
+        "tp": 32,
+        "fp": 9,
+        "tn": 23,
+        "fn": 16,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 0,
+        "precision": 0.7804878048780488,
+        "recall": 0.6666666666666666,
+        "f1": 0.7191011235955056,
+        "coverage": 1.0
+      },
+      "original_forest": {
+        "tp": 19,
+        "fp": 12,
+        "tn": 20,
+        "fn": 29,
+        "withheld": 0,
+        "partial_hits": 0,
+        "delay_hits": 16,
+        "moderate_hits": 3,
+        "precision": 0.6129032258064516,
+        "recall": 0.3958333333333333,
+        "f1": 0.4810126582278481,
+        "coverage": 1.0
+      },
+      "mad": {
+        "tp": 32,
+        "fp": 0,
+        "tn": 32,
+        "fn": 16,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 0,
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "coverage": 1.0
+      },
+      "directional_forest": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 32,
+        "fn": 48,
+        "withheld": 0,
+        "partial_hits": 0,
+        "delay_hits": 0,
+        "moderate_hits": 0,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "coverage": 1.0
+      },
+      "combined": {
+        "tp": 32,
+        "fp": 0,
+        "tn": 32,
+        "fn": 16,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 0,
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "coverage": 1.0
+      },
+      "calibrated_mad": {
+        "tp": 35,
+        "fp": 9,
+        "tn": 23,
+        "fn": 13,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 3,
+        "precision": 0.7954545454545454,
+        "recall": 0.7291666666666666,
+        "f1": 0.7608695652173914,
+        "coverage": 1.0
+      },
+      "rule_or_calibrated": {
+        "tp": 35,
+        "fp": 9,
+        "tn": 23,
+        "fn": 13,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 3,
+        "precision": 0.7954545454545454,
+        "recall": 0.7291666666666666,
+        "f1": 0.7608695652173914,
+        "coverage": 1.0
+      },
+      "corroborated": {
+        "tp": 33,
+        "fp": 9,
+        "tn": 23,
+        "fn": 15,
+        "withheld": 0,
+        "partial_hits": 16,
+        "delay_hits": 16,
+        "moderate_hits": 1,
+        "precision": 0.7857142857142857,
+        "recall": 0.6875,
+        "f1": 0.7333333333333333,
+        "coverage": 1.0
+      }
+    }
+  }
+}

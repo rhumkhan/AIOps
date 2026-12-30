@@ -91,6 +91,10 @@ def test_export_separates_numeric_features_from_labels(tmp_path):
     with (tmp_path/"diversity_lab_r1_labels.csv").open() as f:
         labels = next(csv.DictReader(f))
     assert labels["label"] == "code error" and labels["row_index"] == "0"
+    row["features"][COLUMNS[0]] = float("nan")
+    with pytest.raises(ValueError):
+        write_dataset([row], report, tmp_path)
+    row["features"][COLUMNS[0]] = .2
     row["split_group_id"] = "other"
     with pytest.raises(ValueError):
         write_dataset([row], report, tmp_path)

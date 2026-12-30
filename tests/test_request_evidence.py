@@ -41,6 +41,15 @@ def test_no_baseline_no_inference():
     assert explain_requests([], [minute()] * 5)["status"] == "insufficient_evidence"
 
 
+def test_client_errors_request_status_breakdown_before_assigning_a_cause():
+    high = minute(error_rate=.2, client_error_rate=.2)
+    result = explain_requests([minute()]*3, [high]*2 + [minute()]*3)
+    finding, = result["findings"]
+    assert "cannot distinguish" in finding["possible_cause"]
+    assert "429" in finding["recommended_action"]
+    assert "operational_signals" not in finding
+
+
 def test_reduced_inputs_ignore_only_response_rate():
     before = [minute()] * 3
     a = dict(zip(BASELINE_COLUMNS, baseline_vector(before, [minute()] * 5), strict=True))

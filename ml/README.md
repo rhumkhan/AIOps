@@ -1,5 +1,12 @@
 # Machine learning in AIOps
 
+See [pipeline anomaly detection](PIPELINE.md) for the Sentinel integration,
+data requirements, Isolation Forest and controlled comparison with rules.
+
+Start with [the detection-time model and advisory worker](ADVISORY.md)
+for the current 11-feature training workflow, results and API. The
+30-second windows below describe the earlier pilot.
+
 For the external 400-case diagnosis experiment, see the
 [benchmark workflow](#external-benchmark-aiops-challenge-2025).
 
@@ -334,8 +341,252 @@ The 56 numeric inputs in `service_diagnostics_v1` consist of the 46
 V2 request inputs, seven peak changes from the reference median and
 three counter increases across five incident readings. The new columns
 describe local service behavior. They cannot substitute for the 62-input
-benchmark's node and pod summaries. The model has not been retrained on
-these examples. Keep all samples from one run in the same split.
+benchmark's node and pod summaries. Keep all samples from one run in
+the same split. The local models below are separate from the API models.
+
+The [batch runner](../scenarios/README.md#collect-a-resumable-batch)
+combines completed groups into `diversity_batch_<name>_features.csv`
+and `diversity_batch_<name>_labels.csv` using the same row index convention.
+The matching `_summary.json` file counts injections, detections, recoveries,
+rule matches, withheld rule hypotheses and model statuses separately.
+`outside_range_by_feature` counts how often each input exceeded the
+model's training range in either direction. A case can flag several inputs.
+`by_fault_and_handler` shows how each fault performed on the inventory
+and shipping fixtures, including how many usable rows each produced.
+The number of examples can be lower than the number of injections.
+The two fixtures share a harness. Success on both still requires a
+separate test on an independently implemented application before
+drawing conclusions about deployment.
+
+#### Initial two-run check on 2026-12-25
+
+The first run used variable traffic with rotation 0. The second used
+steady traffic with rotation 4, moving each fault to the other handler.
+The detector opened and resolved all 16 incidents. The evaluator matched
+one operational signal to the injected cause in 14 cases. For both
+simulated delivery delays, the evidence showed a slowdown without
+isolating its cause. V2 withheld every prediction because at least one
+input was outside the training range. The most frequent flagged input
+was `max_latency_seconds.mean` in 11 cases.
+
+These 16 rows form only two groups. Both traffic and assignment changed
+between runs, so this check cannot isolate the effect of either change.
+The balanced schedule above pairs rotations under the same traffic
+profile for future comparisons.
+
+#### Offline training on rotation_v1
+
+Run `python -m ml.train_diversity_model --batch rotation_v1` from the project
+root using the API, collector and benchmark Python dependencies. Keep the
+batch exports and each original run's JSON and CSV files in `ml/outputs`.
+The audit checks row alignment against those files, distinct IDs, complete
+classes, finite features and nonoverlapping five-minute windows across runs.
+
+The December 26 batch combined the two initial runs with 16 new rotations.
+Each of the eight labels has 18 examples. All 144 incidents were detected
+and resolved. The existing V2 API model withheld 141 cases outside its
+training range and three with inconclusive scores.
+
+Each row was tested once per experiment. The first test excluded the
+current run from training. The stricter test also excluded all examples
+from the test handler, leaving 68 training rows in each fold. Only the
+logistic regression uses standardization, fitted inside each training
+fold. Each candidate withholds an answer if any selected feature falls
+outside the training fold's range or the highest score is below 0.5.
+These scores are uncalibrated. Results below use the stricter test.
+
+| Method | Inputs | Raw first choices correct | Correct issued | Wrong issued | Withheld |
+|---|---:|---:|---:|---:|---:|
+| Operational rules | Direct signals | n/a | 122 | 0 | 22 |
+| Decision tree | 56 | 122 | 67 | 1 | 76 |
+| Standardized logistic regression | 56 | 144 | 79 | 0 | 65 |
+| Random Forest, request only | 46 | 51 | 13 | 7 | 124 |
+| Random Forest, all | 56 | 144 | 73 | 0 | 71 |
+| Random Forest, operational changes only | 10 | 144 | 121 | 0 | 23 |
+
+The ten operational changes include direct consequences of the injected
+faults, such as worker restart counts. Both handlers use the same harness.
+Every case has exactly one of eight known faults. A model may identify
+simulated delivery delay by elimination, even without network evidence.
+Rules withheld all 18 such cases, three CPU cases and one database case.
+Test independent workloads, unknown faults and normal traffic before
+considering a live change.
+
+The `diversity_batch_rotation_v1_evaluation.json` report stores held-out
+predictions in label order. Only after scoring, the script fits two
+offline forests on all rows and saves `_offline_full_forest.joblib`
+and `_offline_operational_forest.joblib` alongside the report.
+
+#### Held-out search application
+
+The [search experiment](../scenarios/README.md#held-out-document-search-application)
+used a different HTTP implementation, workload and database. The two forests
+were frozen before collection. Run `8261e23e-9c56-400b-b459-1d73e960c4f9`
+detected and resolved four incidents with no alert on the healthy control.
+Detection took 5.01 to 5.04 seconds and recovery was recorded 25.07 to
+25.14 seconds after the faults were removed.
+
+| Injected case | Specific operational rule | 10-input forest after score and range checks |
+|---|---|---|
+| Code error | Code error | Withheld due to exception count outside training range |
+| SQLite delay | SQLite delay | SQLite delay |
+| Rate limiting | Withheld | Incorrectly suggested simulated delivery delay |
+| Admission delay | Withheld | Incorrectly suggested simulated delivery delay |
+
+The 56-input forest withheld all four. In a separate offline check on
+healthy traffic the 10-input forest also suggested delivery delay with
+a score of 0.93. No incident or user-facing diagnosis was created for it.
+Requiring a matching operational signal removed the false suggestions
+but left only the database diagnosis. This check depends on the same
+signals as the rules. It provides no independent confirmation.
+
+The training set always contained a known fault. The search test shows
+that a high score within the training ranges can still be wrong when the
+cause is unfamiliar. Keep the forests offline. One example per condition
+cannot establish a production error rate.
+
+#### Healthy controls and unsupported causes
+
+Run `python -m ml.train_selective_diagnosis` with the lab database and
+the original rotation_v1 files available. The script reads PostgreSQL
+in read-only mode and writes `ml/outputs/selective_request_v1.json`
+and `ml/outputs/selective_request_v1_offline.joblib`. The API does
+not load this model.
+
+The experiment pairs each injection with a clean period on the same
+endpoint. The three reference readings are from the four minutes before
+injection, with the final minute excluded. For the healthy control, the
+first reading is the reference and the following two are observations.
+For the fault, the third reading is the reference and the observations
+are the first two minutes after detection. Counter increases use the
+last poll before the observation window as their starting value.
+
+The 11 inputs measure sustained latency and error increases, the fraction
+of latency attributable to added database and CPU time, dependency errors,
+buffer changes and three counter increases per request. Each input takes
+the smaller change across the two observations. Missing measurements and
+counter resets invalidate a pair. No injected labels enter the features.
+
+An 80-tree class-balanced Random Forest learns seven directly observable
+fault types, a healthy class and a class for insufficient evidence.
+The latter uses simulated delivery delays because the service lacks
+measurements that isolate the network path. A score below 0.5 or any
+input outside its training fold's range also yields insufficient evidence.
+Scores are uncalibrated. A healthy classification must never close an
+incident or override measured symptoms.
+
+Both windows stay together when the run and handler are excluded.
+An additional experiment removes the tested fault type from every
+training run and checks for wrong attributions. The search application
+is replayed after fitting and contributes no training rows. Its results
+were previously inspected, so it is a regression test. Fresh applications
+are still needed for independent evaluation.
+
+On December 26 the grouped test classified all 144 clean windows as
+healthy. For the 126 directly supported faults it gave 117 correct
+causes, nine abstentions and zero wrong causes. It withheld all 18
+simulated delivery delays. All 126 extra class-exclusion tests triggered
+the range check, leaving rejection of in-range unknowns unproven.
+In the separate five-case search replay the model identified the code
+error and withheld the other four cases, including the healthy control
+and the database delay. The rules identified both known search faults.
+
+#### Offline confidence calibration
+
+Run `python -m ml.calibrate_selective` with the same database and exports
+as the selective classifier. Each outer fold excludes a run and a handler.
+Three inner folds split the remaining runs into blocks, keeping both
+windows of each pair together. Each class gets a sigmoid fitted to scores
+from forests that excluded the corresponding calibration runs.
+The raw and calibrated candidates then use the same outer training rows.
+The search replay contributes neither training nor calibration examples.
+
+The report in `ml/outputs/selective_request_v1_calibration.json` stores all
+nine probabilities per held-out window. Probability metrics include all
+288 windows before withholding. Lower values are better. Brier score sums
+squared errors over classes before averaging over windows. Expected
+calibration error (ECE) uses ten equal-width bins of the top score.
+
+| Candidate | Multiclass Brier | Log loss | ECE | Correct causes issued | Wrong causes issued |
+|---|---:|---:|---:|---:|---:|
+| Raw | 0.01259 | 0.05571 | 0.05061 | 117 | 0 |
+| Sigmoid | 0.00638 | 0.07027 | 0.06741 | 117 | 0 |
+
+No final lab decisions changed. All first choices were correct on these
+controlled windows, limiting what the experiment can establish about
+confidence on mistakes. In the five-case search replay, calibration
+correctly recognized the healthy control but also raised the incorrect
+healthy score for HTTP 429 traffic from 0.475 to 0.875. The client-error
+increase was outside the training range, so both candidates withheld it.
+Keep the score experimental and retain the range check.
+
+#### Offline hybrid diagnosis
+
+Run `python -m ml.evaluate_hybrid` against the original lab database with
+the rotation_v1 exports and `selective_request_v1.json` available. It
+matches saved predictions to the original run, service and incident,
+reads five minutes of telemetry, and writes `ml/outputs/hybrid_diagnosis_v1.json`.
+Only the evaluator reads injection labels. The decision function receives
+measured evidence and a guarded prediction. The live API is unchanged.
+
+A single direct operational signal takes priority. Model disagreement
+is flagged for review. Multiple competing signals leave the cause open.
+When the existing rules found no sustained symptom, a candidate timing
+rule checks for at least a 50% latency increase together with a doubling
+of processing time over two consecutive minutes. The same minutes must
+point to processing and a single dominant CPU or database change. The
+hybrid also requires an in-range model choice matching that change.
+The comparison evaluates the candidate rule without ML as well.
+
+| Method | Correct lab causes | Wrong | Withheld | Correct search causes out of four |
+|---|---:|---:|---:|---:|
+| Original rules | 122 | 0 | 22 | 2 |
+| Selective forest | 117 | 0 | 27 | 1 |
+| Expanded timing rule | 126 | 0 | 18 | 2 |
+| Hybrid | 126 | 0 | 18 | 2 |
+
+The hybrid retained nine direct rule diagnoses when ML abstained. It
+added three CPU cases and one database delay versus the original rules.
+Both the hybrid and expanded rule withheld all 18 simulated delivery
+delays and both unfamiliar search cases. The timing condition was
+developed after inspecting these cases. The comparison therefore shows
+no incremental benefit from ML on this replay and needs fresh validation
+before deployment. Rule and model rely on overlapping measurements.
+
+#### Fresh CSV export validation
+
+The [CSV experiment](../scenarios/README.md#csv-export-validation-with-frozen-rules-and-model)
+used the existing selective forest and rules without fitting or threshold
+changes. Run `3904e061-7cdc-41b7-a6b6-a8e0b6874512` on December 26
+detected five of five injected faults in 5.02 to 5.09 seconds. All five
+resolved 20.10 to 25.11 seconds after injection stopped. The clean
+control produced no alert.
+
+| Condition | Incident | Original rules | Selective forest | Expanded rules | Hybrid |
+|---|---|---|---|---|---|
+| Code error | 165 | Correct | Correct | Correct | Correct |
+| SQLite delay | 166 | Withheld | Correct | Correct | Correct |
+| Handler CPU work | 167 | Withheld | Correct | Correct | Correct |
+| Capacity rejection | 168 | Withheld | Withheld | Withheld | Withheld |
+| Encoder lock wait | 169 | Withheld | Withheld | Withheld | Withheld |
+
+Both unfamiliar cases were within every training feature's range. On
+capacity rejection the forest's first choice was code error with a
+score of 0.2125, below the 0.5 threshold. On the encoder lock wait it
+selected insufficient evidence with a score of 0.6875. These scores
+are uncalibrated. The hybrid and expanded rule produced identical
+diagnoses. The CSV handler shares the search harness, and one example
+per condition is insufficient to estimate performance on other apps.
+
+#### Shadow API comparison
+
+The [shadow endpoint](../README.md#preview-hybrid-diagnosis-in-shadow-mode)
+reuses the uncalibrated selective forest and hybrid policy for explicitly
+registered services. A separate pinned copy of the offline artifact is
+used solely for comparisons. The API looks up no labels during inference.
+The normal response, incident state and notifications remain independent
+of these predictions. Only the comparison log is opt-in via
+`AIOPS_HYBRID_SHADOW`. The API does not train models.
 
 ### Transfer between named fault targets
 
